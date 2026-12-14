@@ -1,43 +1,26 @@
-# OpenModComp Design System — Architectural Drafting Studio
+# OpenModComp Design System — Variant 2C: Wayfinding Industrial Instrument (Periwinkle Iris & Midnight)
 
 ## Aesthetic Direction
-OpenModComp is an engineered **Architectural Drafting Studio** for computational nuclear modeling (`OpenMC`):
-- **Dark Architectural L-Frame**: A 50px deep ink-navy command bar (`#0F1E30`) joined cleanly to a 64px deep cobalt module rail (`#162942`), anchoring workspace controls without turning the canvases dark.
-- **Flush Hairline Panes (Zero Nested-Card Soup)**: The 2D CSG cross-section, 3D WebGL viewport, docked `model.py` drawer bar, and bottom status strip sit as full-bleed architectural surfaces separated by `1px` hairlines (`#CFD9E6`), maximizing canvas area and eliminating floating glass overlays, pill clutter, and drop-shadow boxes.
-- **Disciplined Pastel Washes**: Rather than rainbow badge confetti, four calm architectural pastel washes organize functional domains while preserving exact user-chosen material hex color fidelity on the `#FFFFFF` drafting canvases.
-- **Uniform Iconography**: All UI controls use authored `1.8px–2.1px` stroke inline SVGs (never Unicode arrows or symbols).
+OpenModComp is a precision **Wayfinding Industrial Instrument** built with **strictly `0px` square architectural geometry** throughout — zero rounded rectangles, zero pills, zero floating glass overlays, and zero two-column card grids:
+- **Midnight Indigo Chrome**: A 50px deep midnight-indigo command bar (`#0F1422`) joined to a 64px vertical pictogram rail (`GEO`, `MAT`, `GRID`, `SIM`, `TALLY`, `DOCS`).
+- **Signature Periwinkle Iris Accent**: Crisp pastel-periwinkle (`#A5B4FC` with stark `#0F1422` ink, **9.4:1 WCAG AAA**) is reserved strictly for three wayfinding landmarks: the active vertical rail square, the top-right `Download .py` block, and the left toggle block on the docked dark `model.py` bar.
+- **Single-Column Hairline-Ruled Outliner**: `CSG PRIMITIVES` and `ACTIVE CELLS` are clean, full-width single-column lists separated by `1px` architectural hairlines, with soft pastel lavender (`#E8E6FC`) highlighting hovered/active rows.
+- **Monumental White Viewports**: Twin sharp `#FFFFFF` 2D CSG and 3D WebGL viewports separated by a `1px` ink rule, with stark white headers and sharp `1px solid #0F1422` square toggles (`XY | XZ | YZ`, `Solid | X-Ray | Wire`).
 
 ## Color Tokens
 
-### Structural Frame & Grounds
 | Token | Daylight | Dark Mode | Role |
 |---|---|---|---|
-| `--top-bg` | `#0F1E30` | `#0A111C` | 50px top command header |
-| `--rail-bg` | `#162942` | `#101928` | 64px vertical module rail |
-| `--bg` | `#EEF2F6` | `#11151D` | Workspace ground |
-| `--bg-elev` | `#F7F9FC` | `#161B24` | Inspector & bottom status strip |
-| `--bg-pane` | `#FFFFFF` | `#1B212D` | Viewport panes & flat inspector cards |
-| `--bg-footer` | `#F8FAFC` | `#151A24` | Docked 28px canvas coordinate footers |
-| `--border` | `#CFD9E6` | `#2C3648` | Primary `1px` structural hairlines |
-| `--accent` | `#C23B1D` | `#CC4425` | Single primary CTA & active rail tab (WCAG AA ≥ 5.2:1 with `#FFF`) |
+| `--top-bg` / `--rail-bg` | `#0F1422` | `#090D17` | Command bar & vertical pictogram rail |
+| `--accent` / `--accent-ink` | `#A5B4FC` / `#0F1422` | `#A5B4FC` / `#090D17` | Active rail square, `Download .py`, `model.py` index block |
+| `--wash` / `--wash-ink` | `#E8E6FC` / `#1E1B4B` | `#222947` / `#E0E7FF` | Active/hovered single-column row & contextual help blocks |
+| `--bg` / `--bg-elev` | `#F5F6FA` | `#0F1420` / `#131929` | Inspector ground |
+| `--bg-pane` | `#FFFFFF` | `#171E30` | 2D/3D viewport plates & hairline cell rows |
+| `--border-ink` | `#0F1422` | `#4B5A82` | Primary `1px` structural rules & square toggle frames |
+| `--code-bar` / `--code-bg` | `#161C2E` / `#0D1220` | `#0C111D` / `#090D17` | Docked `model.py` bar & syntax-highlighted editor |
 
-### Disciplined Pastel Drafting Washes (Surface / Border / High-Contrast Ink)
-| Family | Daylight | Dark Mode | Domain Role |
-|---|---|---|---|
-| Sky | `#EAF3FB` / `#B6D6F2` / `#0C4A6E` | `#16293D` / `#2C557D` / `#BAE6FD` | 2D slice header, cylinders/shells, active lattice brush, help boxes |
-| Lavender | `#F2EEFC` / `#CFC0F5` / `#4C1D95` | `#251E3D` / `#4E3F85` / `#DDD6FE` | 3D WebGL header, spheres/cones, session restore |
-| Peach | `#FDF0EB` / `#F3C4B3` / `#9A3412` | `#35211C` / `#733E32` / `#FED7AA` | Box, hex prism, and CSG boolean tiles |
-| Mint | `#EBF7F0` / `#A7E0BE` / `#14532D` | `#152E23` / `#286148` / `#BBF7D0` | Docked `model.py` drawer bar |
-| Butter | `#FEF8E6` / `#EED284` / `#7C4A03` | `#302613` / `#6B5322` / `#FDE68A` | Flat inset analytic Volume/Mass readout & WebGL fallback |
-| Rose | `#FDF2F4` / `#F2B4C1` / `#9F1239` | `#381C28` / `#7A3450` / `#FECDD3` | `.is-invalid` error inputs, delete actions, dialog error jumps |
-
-## Typography & Browser Surfaces
-- **UI & Headings**: `IBM Plex Sans` (`400 / 500 / 600 / 700`), `13px` base, `>= 12px` functional UI & coordinate readouts.
-- **Technical Data & Code**: `JetBrains Mono` with `font-variant-numeric: tabular-nums` for coordinates, dimensions, OpenMC API signatures, and syntax-highlighted `model.py`.
-- **Themed Native Surfaces**: Custom `8px` subtle scrollbars, palette-tinted `::selection`, `caret-color: var(--accent)`, `color-scheme: light | dark`, and styled native `<dialog>` confirmation modals (`Esc`-dismissible).
-
-## Layout, Interaction & Accessibility
-- **Topbar**: Exactly 4 mutually exclusive layout options (`2D + 3D`, `2D`, `3D`, `Python`), single inline `Live · X ms` status readout, and single primary CTA (`Download .py`).
-- **Docked `model.py` Drawer**: Full-width 36px hairline bar docked flush above the status strip (`Ctrl+\`` to toggle, `Esc` to collapse), never overlapping 2D/3D canvas footers.
-- **Direct Manipulation & Recovery**: Click-to-select on both 2D and 3D viewports, keyboard pan/zoom on `#canvas2d` (`Arrow` keys, `+/-`, `0`), `Ctrl+S` download, `Ctrl+Z`/`Ctrl+Y` undo/redo, physics boundary validation, clickable overlap jumps, and one-click **Restore Previous Session** from `localStorage` on the Blank Canvas prompt.
-- **Accessibility**: Visible `2px solid var(--accent)` `:focus-visible` outlines on every control including inspector inputs, full dark-mode WCAG AA contrast across all states, and zero horizontal overflow on `390×844` mobile viewports with ≥36px touch hit targets.
+## Typography & Geometry Discipline
+- **Border Radius**: `0px` globally (`*, *::before, *::after { border-radius: 0; }`).
+- **UI & Headings**: `IBM Plex Sans` (`400 / 500 / 600 / 700`), `13px` base, uppercase `12px` section headers (`0.05–0.06em` tracking).
+- **Technical Data & Code**: `JetBrains Mono` (`tabular-nums`) for right-aligned OpenMC classes (`ZCylinder`, `RectPrism`, `Sphere`, `HexPrism`, `CylShell`, `SphShell`, `ZCone`, `Boolean`), coordinates, dimensions, and live `model.py`.
+- **Iconography**: Uniform `1.8px–2.1px` monochrome inline SVGs across all CSG list rows, rail tabs, and card controls (zero Unicode glyph icons).

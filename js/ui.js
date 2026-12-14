@@ -77,6 +77,28 @@ export function renderSidebar(container, store, { viewer2d, viewer3d, showToast 
   else if (tab === 'reference') renderReferenceTab(container);
 }
 
+const SHAPE_ICONS = {
+  cylinder: '<svg class="csg-row-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><ellipse cx="12" cy="5.5" rx="7" ry="2.8"/><path d="M5 5.5v13c0 1.55 3.13 2.8 7 2.8s7-1.25 7-2.8v-13"/></svg>',
+  box: '<svg class="csg-row-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><polygon points="12 2.5 21 7 21 17 12 21.5 3 17 3 7 12 2.5"/><polyline points="3 7 12 11.5 21 7"/><line x1="12" y1="11.5" x2="12" y2="21.5"/></svg>',
+  sphere: '<svg class="csg-row-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><ellipse cx="12" cy="12" rx="8.5" ry="3.2"/></svg>',
+  hex_prism: '<svg class="csg-row-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><polygon points="12 2.5 20 7 20 17 12 21.5 4 17 4 7 12 2.5"/></svg>',
+  cyl_shell: '<svg class="csg-row-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><ellipse cx="12" cy="5.5" rx="7.5" ry="2.8"/><ellipse cx="12" cy="5.5" rx="3.4" ry="1.2"/><path d="M4.5 5.5v13c0 1.55 3.36 2.8 7.5 2.8s7.5-1.25 7.5-2.8v-13"/></svg>',
+  sphere_shell: '<svg class="csg-row-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.3"/></svg>',
+  cone: '<svg class="csg-row-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><ellipse cx="12" cy="5.5" rx="4" ry="1.6"/><path d="M8 5.5L4.5 18.5c0 1.6 3.36 2.8 7.5 2.8s7.5-1.2 7.5-2.8L16 5.5"/></svg>',
+  boolean: '<svg class="csg-row-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3.5" y="3.5" width="11" height="11"/><rect x="9.5" y="9.5" width="11" height="11"/></svg>'
+};
+
+const SHAPE_SHORT_API = {
+  cylinder: 'ZCylinder',
+  box: 'RectPrism',
+  sphere: 'Sphere',
+  hex_prism: 'HexPrism',
+  cyl_shell: 'CylShell',
+  sphere_shell: 'SphShell',
+  cone: 'ZCone',
+  boolean: 'Boolean'
+};
+
 function renderGeometryTab(container, state, store, { showToast }) {
   const mats = state.materials || [];
   const shapes = state.shapes || [];
@@ -84,13 +106,21 @@ function renderGeometryTab(container, state, store, { showToast }) {
   const existingUnivs = shapes.map(s => s.universe).filter(Boolean);
   const universeOptions = ['root', ...new Set([...latUnivs, ...existingUnivs])];
 
-  const primitives = SHAPE_MODULES.filter(m => ['cylinder', 'box', 'sphere', 'hex_prism'].includes(m.id));
-  const advanced = SHAPE_MODULES.filter(m => ['cyl_shell', 'sphere_shell', 'cone', 'boolean'].includes(m.id));
+  const orderedShapes = [
+    'cylinder', 'box', 'sphere', 'hex_prism',
+    'cyl_shell', 'sphere_shell', 'cone', 'boolean'
+  ].map(id => SHAPE_MODULES.find(m => m.id === id)).filter(Boolean);
 
-  const renderTiles = list => list.map(m => `
-    <button class="shape-tile" data-add-shape="${m.id}" title="${escHtml(m.description)}">
-      <span class="shape-tile-title">${escHtml(m.name)}</span>
-      <span class="shape-tile-api">${escHtml(m.openmcClass.split('+')[0].trim())}</span>
+  const selectedShape = shapes.find(s => s.id === state.ui?.selectedShapeId);
+  const activePrim = selectedShape?.type || 'cylinder';
+
+  const csgRowsHtml = orderedShapes.map(m => `
+    <button class="csg-row ${m.id === activePrim ? 'active-prim' : ''}" data-add-shape="${m.id}" title="${escHtml(m.description)}">
+      <span class="csg-row-left">
+        ${SHAPE_ICONS[m.id] || ''}
+        <span class="csg-row-name">${escHtml(m.name)}</span>
+      </span>
+      <span class="csg-row-api">${SHAPE_SHORT_API[m.id] || escHtml(m.openmcClass)}</span>
     </button>
   `).join('');
 
@@ -209,18 +239,12 @@ function renderGeometryTab(container, state, store, { showToast }) {
 
   container.innerHTML = `
     <div class="section-hdr">
-      <div>
-        <h2>Modular CSG Shapes</h2>
-        <p class="section-desc">Order shapes inner to outer when Auto-Nest is enabled.</p>
-      </div>
+      <h2>CSG Primitives</h2>
     </div>
-    <div class="palette-group-label">Primitives</div>
-    <div class="palette-grid">${renderTiles(primitives)}</div>
-    <div class="palette-group-label">Shells, Cones &amp; Booleans</div>
-    <div class="palette-grid">${renderTiles(advanced)}</div>
-    <div class="section-hdr" style="margin-top:4px;">
+    <div class="csg-list" role="group" aria-label="Add CSG shape module">${csgRowsHtml}</div>
+    <div class="section-hdr">
       <h2>Active Cells (${shapes.length})</h2>
-      ${mats.length === 0 ? `<button class="btn btn-mini btn-secondary" id="btnQuickAddWater">+ Add Water Mat</button>` : ''}
+      ${mats.length === 0 ? `<button class="btn btn-mini btn-secondary" id="btnQuickAddWater">+ Water Mat</button>` : ''}
     </div>
     ${cardsHtml}
   `;
@@ -1062,8 +1086,10 @@ function renderReferenceTab(container) {
         <tr><td>2D Canvas Pan / Zoom / Fit</td><td style="text-align:right;"><kbd>Arrows</kbd> <kbd>+</kbd>/<kbd>-</kbd> <kbd>0</kbd></td></tr>
       </table>
     </div>
-    <input type="text" id="refSearchInput" aria-label="Search OpenMC reference" placeholder="Search OpenMC classes, equations, or pitfalls…" />
-    <div id="refCardsList" style="display:flex;flex-direction:column;gap:8px;">${cards}</div>
+    <div class="ref-search-wrap">
+      <input type="text" id="refSearchInput" aria-label="Search OpenMC reference" placeholder="Search OpenMC classes, equations, or pitfalls…" />
+    </div>
+    <div id="refCardsList">${cards}</div>
   `;
 
   const input = container.querySelector('#refSearchInput');
