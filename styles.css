@@ -1097,6 +1097,38 @@ html[data-theme="dark"] .canvas-wrap { background: #10141c; }
   display: block;
 }
 
+/* Compact 0px 3D Navigation Bar (Bottom-Right Corner) */
+.nav-pad-3d {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  display: inline-flex;
+  background: var(--bg-pane);
+  border: 1px solid var(--border-ink);
+  z-index: 6;
+}
+.nav-pad-btn {
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-right: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  padding: 0;
+}
+.nav-pad-btn:last-child { border-right: none; }
+.nav-pad-fit { width: auto; padding: 0 8px; font-size: 11.5px; font-family: var(--font-sans); }
+.nav-pad-btn:hover {
+  background: var(--wash);
+  color: var(--wash-ink);
+}
+
 .pane-footer {
   height: 28px;
   min-height: 28px;

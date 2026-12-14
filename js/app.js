@@ -445,6 +445,25 @@ document.getElementById('btnExportPng2d').addEventListener('click', () => {
 });
 
 // 3D Controls
+document.querySelectorAll('#nav3dSelector .mini-btn').forEach(btn =>
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#nav3dSelector .mini-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    viewer3d.setNavMode(btn.dataset.nav);
+  })
+);
+document.querySelectorAll('[data-pan3d]').forEach(btn =>
+  btn.addEventListener('click', () => {
+    const act = btn.dataset.pan3d;
+    if (act === 'up') viewer3d.panScreen(0, 1.1);
+    else if (act === 'down') viewer3d.panScreen(0, -1.1);
+    else if (act === 'left') viewer3d.panScreen(-1.1, 0);
+    else if (act === 'right') viewer3d.panScreen(1.1, 0);
+    else if (act === 'zin') viewer3d.zoomBy(0.8);
+    else if (act === 'zout') viewer3d.zoomBy(1.25);
+    else if (act === 'fit') viewer3d.setCameraPreset('fit');
+  })
+);
 document.querySelectorAll('#mode3dSelector .mini-btn').forEach(btn =>
   btn.addEventListener('click', () => store.updateView({ mode3d: btn.dataset.mode }))
 );

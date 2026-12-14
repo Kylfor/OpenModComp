@@ -187,6 +187,11 @@
                 <span class="pane-meta" id="meta3d">Z-Up</span>
               </div>
               <div class="pane-controls">
+                <div class="mini-seg" id="nav3dSelector" role="group" aria-label="3D mouse drag mode">
+                  <button class="mini-btn active" data-nav="orbit" title="Left-drag orbits, Right/Shift-drag pans">Orbit</button>
+                  <button class="mini-btn" data-nav="pan" title="Left-drag pans up/down/left/right">Pan</button>
+                </div>
+
                 <div class="mini-seg" id="mode3dSelector" role="group" aria-label="3D render mode">
                   <button class="mini-btn active" data-mode="solid">Solid</button>
                   <button class="mini-btn" data-mode="xray">X-Ray</button>
@@ -220,12 +225,29 @@
                 </div>
               </div>
             </div>
-            <div class="canvas-wrap" id="container3d" role="img" aria-label="3D OpenMC WebGL geometry viewport. Drag to orbit, scroll to zoom, click any mesh to select its shape.">
+            <div class="canvas-wrap" id="container3d" tabindex="0" role="img" aria-label="3D OpenMC WebGL geometry viewport. Left-drag to orbit or pan, right-drag or Shift-drag to pan, scroll to zoom, arrow keys or WASD to pan.">
+              <div class="nav-pad-3d" role="group" aria-label="3D camera pan and zoom controls">
+                <button type="button" class="nav-pad-btn" data-pan3d="up" title="Pan Up (ArrowUp / W)" aria-label="Pan 3D view up">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polyline points="18 15 12 9 6 15"/></svg>
+                </button>
+                <button type="button" class="nav-pad-btn" data-pan3d="down" title="Pan Down (ArrowDown / S)" aria-label="Pan 3D view down">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+                </button>
+                <button type="button" class="nav-pad-btn" data-pan3d="left" title="Pan Left (ArrowLeft / A)" aria-label="Pan 3D view left">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+                </button>
+                <button type="button" class="nav-pad-btn" data-pan3d="right" title="Pan Right (ArrowRight / D)" aria-label="Pan 3D view right">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+                </button>
+                <button type="button" class="nav-pad-btn" data-pan3d="zin" title="Zoom In (+)" aria-label="Zoom in 3D view">+</button>
+                <button type="button" class="nav-pad-btn" data-pan3d="zout" title="Zoom Out (-)" aria-label="Zoom out 3D view">-</button>
+                <button type="button" class="nav-pad-btn nav-pad-fit" data-pan3d="fit" title="Fit Bounds (R)" aria-label="Fit 3D view to model">Fit</button>
+              </div>
               <div class="webgl-fallback" id="webglFallback" hidden>
                 <strong>3D Renderer Unavailable:</strong> Three.js could not initialize (check network or WebGL support). The 2D CSG cross-section and Python generator remain active.
               </div>
             </div>
-            <div class="pane-footer" id="hud3d">Drag: Orbit · Scroll: Zoom · Right-Drag: Pan · Click: Inspect</div>
+            <div class="pane-footer" id="hud3d">Orbit/Pan toggle · Shift+Drag or Right-Drag: Pan · Arrows/WASD: Move · Scroll: Zoom</div>
           </section>
 
           <!-- Docked Midnight model.py Bar with Periwinkle Iris Index Block -->

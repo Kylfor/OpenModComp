@@ -48,6 +48,12 @@ export class Viewer3D {
       this.controls = new OrbitControls(this.camera, this.renderer.domElement);
       this.controls.enableDamping = true;
       this.controls.dampingFactor = 0.08;
+      this.controls.screenSpacePanning = true; // Pan moves camera up/down/left/right relative to screen
+      this.controls.panSpeed = 1.1;
+      this.controls.rotateSpeed = 0.9;
+      this.controls.zoomSpeed = 1.15;
+      this.navMode = 'orbit';
+      this.pointerDownPos = { x: 0, y: 0 };
 
       // Studio lighting
       this.scene.add(new THREE.AmbientLight(0xffffff, 0.72));
@@ -72,7 +78,24 @@ export class Viewer3D {
       this.raycaster = new THREE.Raycaster();
       this.pointer = new THREE.Vector2();
 
+      this.renderer.domElement.addEventListener('pointerdown', e => {
+        this.pointerDownPos = { x: e.clientX, y: e.clientY };
+      });
       this.renderer.domElement.addEventListener('click', e => this.#handleClick(e));
+
+      this.container.addEventListener('keydown', e => {
+        if (!this.ready) return;
+        const step = 1.0;
+        if (e.key === 'ArrowUp' || e.key.toLowerCase() === 'w') { e.preventDefault(); this.panScreen(0, step); }
+        else if (e.key === 'ArrowDown' || e.key.toLowerCase() === 's') { e.preventDefault(); this.panScreen(0, -step); }
+        else if (e.key === 'ArrowLeft' || e.key.toLowerCase() === 'a') { e.preventDefault(); this.panScreen(-step, 0); }
+        else if (e.key === 'ArrowRight' || e.key.toLowerCase() === 'd') { e.preventDefault(); this.panScreen(step, 0); }
+        else if (e.key === 'PageUp' || e.key.toLowerCase() === 'e') { e.preventDefault(); this.panWorldZ(step); }
+        else if (e.key === 'PageDown' || e.key.toLowerCase() === 'q') { e.preventDefault(); this.panWorldZ(-step); }
+        else if (e.key === '+' || e.key === '=') { e.preventDefault(); this.zoomBy(0.82); }
+        else if (e.key === '-') { e.preventDefault(); this.zoomBy(1.22); }
+        else if (e.key === '0' || e.key.toLowerCase() === 'r') { e.preventDefault(); this.setCameraPreset('fit'); }
+      });
 
       const ro = new ResizeObserver(() => this.#resize());
       ro.observe(this.container);
@@ -103,6 +126,7 @@ export class Viewer3D {
 
   #handleClick(e) {
     if (!this.ready || !this.modelGroup) return;
+    if (Math.hypot(e.clientX - this.pointerDownPos.x, e.clientY - this.pointerDownPos.y) > 5) return;
     const rect = this.renderer.domElement.getBoundingClientRect();
     this.pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
     this.pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
@@ -117,6 +141,60 @@ export class Viewer3D {
         this.onSelectShape(data.shapeId);
       }
     }
+  }
+
+  setNavMode(mode) {
+    if (!this.ready || !this.controls) return;
+    this.navMode = mode === 'pan' ? 'pan' : 'orbit';
+    if (this.navMode === 'pan') {
+      this.controls.mouseButtons = {
+        LEFT: this.THREE.MOUSE.PAN,
+        MIDDLE: this.THREE.MOUSE.DOLLY,
+        RIGHT: this.THREE.MOUSE.ROTATE
+      };
+      this.renderer.domElement.style.cursor = 'grab';
+    } else {
+      this.controls.mouseButtons = {
+        LEFT: this.THREE.MOUSE.ROTATE,
+        MIDDLE: this.THREE.MOUSE.DOLLY,
+        RIGHT: this.THREE.MOUSE.PAN
+      };
+      this.renderer.domElement.style.cursor = 'default';
+    }
+  }
+
+  panScreen(dx, dy) {
+    if (!this.ready || !this.controls || !this.camera) return;
+    const dist = this.camera.position.distanceTo(this.controls.target);
+    const scale = Math.max(0.4, dist * 0.08);
+    const right = new this.THREE.Vector3();
+    const up = new this.THREE.Vector3();
+    this.camera.matrixWorld.extractBasis(right, up, new this.THREE.Vector3());
+    const delta = new this.THREE.Vector3()
+      .addScaledVector(right, dx * scale)
+      .addScaledVector(up, dy * scale);
+    this.camera.position.add(delta);
+    this.controls.target.add(delta);
+    this.controls.update();
+  }
+
+  panWorldZ(dz) {
+    if (!this.ready || !this.controls || !this.camera) return;
+    const dist = this.camera.position.distanceTo(this.controls.target);
+    const scale = Math.max(0.4, dist * 0.08);
+    this.camera.position.z += dz * scale;
+    this.controls.target.z += dz * scale;
+    this.controls.update();
+  }
+
+  zoomBy(factor) {
+    if (!this.ready || !this.controls || !this.camera) return;
+    const offset = this.camera.position.clone().sub(this.controls.target);
+    const len = offset.length();
+    const nextLen = Math.min(2000, Math.max(0.5, len * factor));
+    offset.setLength(nextLen);
+    this.camera.position.copy(this.controls.target).add(offset);
+    this.controls.update();
   }
 
   setTheme(isLight) {
