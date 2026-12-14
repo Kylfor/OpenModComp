@@ -153,9 +153,23 @@ export class Viewer3D {
     const p = sh.params || {};
 
     if (sh.type === 'cylinder') {
-      const r = Math.max(0.01, Number(p.r) || 1);
+      const rIn = Math.max(0, Number(p.rIn) || 0);
+      const rOut = Math.max(rIn + 0.005, Number(p.rOut ?? p.r) || 1);
       const L = Math.max(0.01, Number(p.length) || 2);
-      const geo = new THREE.CylinderGeometry(r, r, L, 44);
+      if (rIn > 0) {
+        const shape2d = new THREE.Shape();
+        shape2d.absarc(0, 0, rOut, 0, Math.PI * 2, false);
+        const hole = new THREE.Path();
+        hole.absarc(0, 0, rIn, 0, Math.PI * 2, true);
+        shape2d.holes.push(hole);
+        const geo = new THREE.ExtrudeGeometry(shape2d, { depth: L, bevelEnabled: false, curveSegments: 44 });
+        geo.translate(0, 0, -L / 2);
+        const ax = p.axis || 'z';
+        if (ax === 'x') geo.rotateY(Math.PI / 2);
+        else if (ax === 'y') geo.rotateX(-Math.PI / 2);
+        return geo;
+      }
+      const geo = new THREE.CylinderGeometry(rOut, rOut, L, 44);
       this.#orientAxis(geo, p.axis || 'z');
       return geo;
     }
@@ -186,7 +200,7 @@ export class Viewer3D {
     }
 
     if (sh.type === 'sphere') {
-      return new THREE.SphereGeometry(Math.max(0.01, Number(p.r) || 1), 36, 24);
+      return new THREE.SphereGeometry(Math.max(0.01, Number(p.rOut ?? p.r) || 1), 36, 24);
     }
 
     if (sh.type === 'sphere_shell') {
@@ -249,8 +263,22 @@ export class Viewer3D {
     }
 
     if (sh.type === 'inf_cylinder') {
-      const r = Math.max(0.01, Number(p.r) || 1.5);
-      const geo = new THREE.CylinderGeometry(r, r, 32, 44);
+      const rIn = Math.max(0, Number(p.rIn) || 0);
+      const rOut = Math.max(rIn + 0.005, Number(p.rOut ?? p.r) || 1.5);
+      if (rIn > 0) {
+        const shape2d = new THREE.Shape();
+        shape2d.absarc(0, 0, rOut, 0, Math.PI * 2, false);
+        const hole = new THREE.Path();
+        hole.absarc(0, 0, rIn, 0, Math.PI * 2, true);
+        shape2d.holes.push(hole);
+        const geo = new THREE.ExtrudeGeometry(shape2d, { depth: 32, bevelEnabled: false, curveSegments: 44 });
+        geo.translate(0, 0, -16);
+        const ax = p.axis || 'z';
+        if (ax === 'x') geo.rotateY(Math.PI / 2);
+        else if (ax === 'y') geo.rotateX(-Math.PI / 2);
+        return geo;
+      }
+      const geo = new THREE.CylinderGeometry(rOut, rOut, 32, 44);
       this.#orientAxis(geo, p.axis || 'z');
       return geo;
     }

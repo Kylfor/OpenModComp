@@ -153,7 +153,10 @@ function renderGeometryTab(container, state, store, { showToast }) {
         const isExpanded = state.ui?.selectedShapeId === sh.id || shapes.length <= 2;
 
         const fieldsHtml = mod.fields.map(f => {
-          const val = sh.params?.[f.key] ?? '';
+          let val = sh.params?.[f.key];
+          if (val === undefined && f.key === 'rOut') val = sh.params?.r;
+          if (val === undefined && f.key === 'rIn') val = 0;
+          val = val ?? '';
           if (f.type === 'select') {
             return `
               <div class="field">

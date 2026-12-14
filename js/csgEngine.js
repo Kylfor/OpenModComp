@@ -4,9 +4,12 @@ export function computeShapeVolume(shape, allShapes = []) {
   const p = shape.params || {};
   switch (shape.type) {
     case 'cylinder': {
-      const r = Math.max(0, Number(p.r) || 0);
+      const rIn = Math.max(0, Number(p.rIn) || 0);
+      const rOut = Math.max(rIn, Number(p.rOut ?? p.r) || 0);
       const L = Math.max(0, Number(p.length) || 0);
-      return { volumeCm3: Math.PI * r * r * L, note: 'πr²L' };
+      return rIn > 0
+        ? { volumeCm3: Math.PI * (rOut * rOut - rIn * rIn) * L, note: 'π(r_out² - r_in²)L' }
+        : { volumeCm3: Math.PI * rOut * rOut * L, note: 'πr²L' };
     }
     case 'cyl_shell': {
       const rIn = Math.max(0, Number(p.rIn) || 0);
@@ -21,8 +24,11 @@ export function computeShapeVolume(shape, allShapes = []) {
       return { volumeCm3: wx * wy * wz, note: 'wx·wy·wz' };
     }
     case 'sphere': {
-      const r = Math.max(0, Number(p.r) || 0);
-      return { volumeCm3: (4 / 3) * Math.PI * r * r * r, note: '(4/3)πr³' };
+      const rIn = Math.max(0, Number(p.rIn) || 0);
+      const rOut = Math.max(rIn, Number(p.rOut ?? p.r) || 0);
+      return rIn > 0
+        ? { volumeCm3: (4 / 3) * Math.PI * (rOut ** 3 - rIn ** 3), note: '(4/3)π(r_out³ - r_in³)' }
+        : { volumeCm3: (4 / 3) * Math.PI * rOut * rOut * rOut, note: '(4/3)πr³' };
     }
     case 'sphere_shell': {
       const rIn = Math.max(0, Number(p.rIn) || 0);
@@ -107,12 +113,15 @@ export function evaluatePointInShape(shape, x, y, z, allShapes = [], depth = 0) 
 
   switch (shape.type) {
     case 'cylinder': {
-      const r = Number(p.r) || 0;
+      const rIn = Math.max(0, Number(p.rIn) || 0);
+      const rOut = Number(p.rOut ?? p.r) || 0;
       const halfL = (Number(p.length) || 0) / 2;
       const axis = p.axis || 'z';
-      if (axis === 'z') return Math.abs(dz) <= halfL && (dx * dx + dy * dy <= r * r);
-      if (axis === 'y') return Math.abs(dy) <= halfL && (dx * dx + dz * dz <= r * r);
-      return Math.abs(dx) <= halfL && (dy * dy + dz * dz <= r * r);
+      let r2, axial;
+      if (axis === 'z') { r2 = dx * dx + dy * dy; axial = Math.abs(dz); }
+      else if (axis === 'y') { r2 = dx * dx + dz * dz; axial = Math.abs(dy); }
+      else { r2 = dy * dy + dz * dz; axial = Math.abs(dx); }
+      return axial <= halfL && r2 >= rIn * rIn && r2 <= rOut * rOut;
     }
     case 'cyl_shell': {
       const rIn = Number(p.rIn) || 0;
@@ -133,8 +142,10 @@ export function evaluatePointInShape(shape, x, y, z, allShapes = [], depth = 0) 
       );
     }
     case 'sphere': {
-      const r = Number(p.r) || 0;
-      return dx * dx + dy * dy + dz * dz <= r * r;
+      const rIn = Math.max(0, Number(p.rIn) || 0);
+      const rOut = Number(p.rOut ?? p.r) || 0;
+      const d2 = dx * dx + dy * dy + dz * dz;
+      return d2 >= rIn * rIn && d2 <= rOut * rOut;
     }
     case 'sphere_shell': {
       const rIn = Number(p.rIn) || 0;
@@ -191,11 +202,14 @@ export function evaluatePointInShape(shape, x, y, z, allShapes = [], depth = 0) 
       return p.side === 'pos' ? val >= 0 : val <= 0;
     }
     case 'inf_cylinder': {
-      const r = Number(p.r) || 0;
+      const rIn = Math.max(0, Number(p.rIn) || 0);
+      const rOut = Number(p.rOut ?? p.r) || 0;
       const ax = p.axis || 'z';
-      if (ax === 'z') return dx * dx + dy * dy <= r * r;
-      if (ax === 'y') return dx * dx + dz * dz <= r * r;
-      return dy * dy + dz * dz <= r * r;
+      let r2;
+      if (ax === 'z') r2 = dx * dx + dy * dy;
+      else if (ax === 'y') r2 = dx * dx + dz * dz;
+      else r2 = dy * dy + dz * dz;
+      return r2 >= rIn * rIn && r2 <= rOut * rOut;
     }
     case 'inf_cone': {
       const r2 = Math.max(1e-9, Number(p.r2) || 0.25);
@@ -324,7 +338,7 @@ export function computeSceneBounds(state) {
     let rx = 1, ry = 1, rz = 1;
 
     if (sh.type === 'cylinder' || sh.type === 'cyl_shell') {
-      const r = sh.type === 'cylinder' ? (Number(p.r) || 1) : (Number(p.rOut) || 1);
+      const r = sh.type === 'cylinder' ? (Number(p.rOut ?? p.r) || 1) : (Number(p.rOut) || 1);
       const hL = (Number(p.length) || 2) / 2;
       const ax = p.axis || 'z';
       if (ax === 'z') { rx = r; ry = r; rz = hL; }
@@ -335,7 +349,7 @@ export function computeSceneBounds(state) {
       ry = (Number(p.wy) || 2) / 2;
       rz = (Number(p.wz) || 2) / 2;
     } else if (sh.type === 'sphere' || sh.type === 'sphere_shell') {
-      const r = sh.type === 'sphere' ? (Number(p.r) || 1) : (Number(p.rOut) || 1);
+      const r = sh.type === 'sphere' ? (Number(p.rOut ?? p.r) || 1) : (Number(p.rOut) || 1);
       rx = ry = rz = r;
     } else if (sh.type === 'hex_prism') {
       const s = Number(p.edgeLength) || 1;
@@ -355,7 +369,7 @@ export function computeSceneBounds(state) {
       const ext = (Number(p.extent) || 16) / 2;
       rx = ry = rz = ext;
     } else if (sh.type === 'inf_cylinder') {
-      const r = Number(p.r) || 1.5;
+      const r = Number(p.rOut ?? p.r) || 1.5;
       rx = ry = rz = Math.max(r, 8);
     } else if (sh.type === 'inf_cone' || sh.type === 'quadric') {
       rx = ry = rz = 8;
