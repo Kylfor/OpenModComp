@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OpenModComp — Modular OpenMC Input Builder &amp; Live 2D/3D Visualizer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://esm.sh/three@0.164.1",
+        "three/addons/": "https://esm.sh/three@0.164.1/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top Studio Header Bar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="9"></circle>
+              <circle cx="12" cy="12" r="3.5"></circle>
+              <line x1="12" y1="3" x2="12" y2="7"></line>
+              <line x1="12" y1="17" x2="12" y2="21"></line>
+              <line x1="3" y1="12" x2="7" y2="12"></line>
+              <line x1="17" y1="12" x2="21" y2="12"></line>
+            </svg>
+          </div>
+          <div>
+            <div class="brand-title">OpenModComp</div>
+            <div class="brand-sub">Modular OpenMC Studio &amp; 2D/3D CSG Visualizer</div>
+          </div>
+        </div>
+
+        <div class="divider-v"></div>
+
+        <label class="preset-picker">
+          <span class="field-mini-label">Preset</span>
+          <select id="presetSelect" aria-label="Load textbook preset">
+            <option value="">Load Textbook Preset…</option>
+            <option value="blank">Blank Canvas (Empty Workspace)</option>
+            <option value="pwr_pin">PWR Fuel Pin Cell (Eigenvalue)</option>
+            <option value="lattice_3x3">3×3 Fuel Assembly Lattice (Water Tank)</option>
+            <option value="godiva_sphere">Godiva Bare HEU Sphere (Criticality)</option>
+            <option value="fixed_source_shield">Fixed-Source Shielded Capsule</option>
+          </select>
+        </label>
+
+        <button id="btnBlank" class="btn btn-ghost" title="Reset to blank canvas">New Blank</button>
+      </div>
+
+      <div class="topbar-center">
+        <div class="autorun-pill" id="autorunStatus" title="Geometry and code automatically update on every edit">
+          <span class="pulse-dot"></span>
+          <span>Autorun Live</span>
+          <span class="mono-badge" id="renderTimingBadge">0 ms</span>
+        </div>
+
+        <div class="segmented" role="group" aria-label="Workspace layout">
+          <button class="seg-btn active" data-layout="split" id="layoutSplit">2D + 3D + Code</button>
+          <button class="seg-btn" data-layout="visual" id="layoutVisual">2D + 3D</button>
+          <button class="seg-btn" data-layout="2d" id="layout2d">2D Slice</button>
+          <button class="seg-btn" data-layout="3d" id="layout3d">3D View</button>
+          <button class="seg-btn" data-layout="code" id="layoutCode">Python</button>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <button id="btnUndo" class="btn btn-icon" title="Undo (Ctrl+Z)" disabled>↶</button>
+        <button id="btnRedo" class="btn btn-icon" title="Redo (Ctrl+Y)" disabled>↷</button>
+        <div class="divider-v"></div>
+        <button id="btnImportJson" class="btn btn-ghost" title="Import OpenModComp JSON project">Import JSON</button>
+        <input type="file" id="jsonFileInput" accept=".json" hidden />
+        <button id="btnExportJson" class="btn btn-ghost" title="Save OpenModComp JSON project">Save JSON</button>
+        <button id="btnCopyCode" class="btn btn-secondary" title="Copy generated OpenMC Python script">Copy model.py</button>
+        <button id="btnDownloadCode" class="btn btn-primary" title="Download generated OpenMC Python script">Download .py</button>
+        <button id="btnTheme" class="btn btn-icon" title="Toggle dark/light theme">◐</button>
+      </div>
+    </header>
+
+    <!-- Main Workbench -->
+    <main class="workbench" data-layout="split">
+      <!-- Left Modular Editor Sidebar -->
+      <aside class="sidebar">
+        <nav class="tab-rail" role="tablist" aria-label="OpenMC Builder Modules">
+          <button class="tab-btn active" data-tab="geometry" role="tab" aria-selected="true">
+            <span class="tab-icon">⬡</span>
+            <span>Geometry</span>
+            <span class="tab-count" id="countShapes">0</span>
+          </button>
+          <button class="tab-btn" data-tab="materials" role="tab" aria-selected="false">
+            <span class="tab-icon">◈</span>
+            <span>Materials</span>
+            <span class="tab-count" id="countMaterials">0</span>
+          </button>
+          <button class="tab-btn" data-tab="lattices" role="tab" aria-selected="false">
+            <span class="tab-icon">▦</span>
+            <span>Lattices</span>
+          </button>
+          <button class="tab-btn" data-tab="settings" role="tab" aria-selected="false">
+            <span class="tab-icon">⚙</span>
+            <span>Settings &amp; Src</span>
+          </button>
+          <button class="tab-btn" data-tab="tallies" role="tab" aria-selected="false">
+            <span class="tab-icon">📊</span>
+            <span>Tallies</span>
+            <span class="tab-count" id="countTallies">0</span>
+          </button>
+          <button class="tab-btn" data-tab="reference" role="tab" aria-selected="false">
+            <span class="tab-icon">📖</span>
+            <span>OpenMC Docs</span>
+          </button>
+        </nav>
+
+        <section class="sidebar-body" id="sidebarContent">
+          <!-- Dynamic tab content rendered by js/ui.js -->
+        </section>
+      </aside>
+
+      <!-- Center / Right Viewports + Live Python Output -->
+      <section class="workspace-area">
+        <div class="viewports-grid" id="viewportsGrid">
+          <!-- 2D Slice Panel -->
+          <div class="panel viewport-panel" id="panel2d">
+            <div class="panel-header">
+              <div class="panel-title">
+                <span class="dot-cyan"></span>
+                <span>2D CSG Cross-Section</span>
+                <span class="panel-meta" id="meta2d">XY @ z = 0.00 cm</span>
+              </div>
+              <div class="panel-controls">
+                <div class="mini-seg" id="planeSelector">
+                  <button class="mini-btn active" data-plane="xy">XY</button>
+                  <button class="mini-btn" data-plane="xz">XZ</button>
+                  <button class="mini-btn" data-plane="yz">YZ</button>
+                </div>
+                <label class="slice-control" title="Slice offset along perpendicular axis (cm)">
+                  <span id="sliceAxisLabel">z:</span>
+                  <input type="range" id="sliceSlider" min="-50" max="50" step="0.25" value="0" />
+                  <input type="number" id="sliceNumber" step="0.25" value="0" />
+                  <span>cm</span>
+                </label>
+                <label class="chk-inline" title="Show IndependentSource spatial outline">
+                  <input type="checkbox" id="chkShowSource2d" checked />
+                  <span>Source</span>
+                </label>
+                <button class="btn btn-mini" id="btnFit2d" title="Auto-fit 2D view">Fit</button>
+                <button class="btn btn-mini" id="btnExportPng2d" title="Download 2D slice PNG">PNG</button>
+              </div>
+            </div>
+            <div class="canvas-wrap" id="canvas2dWrap">
+              <canvas id="canvas2d"></canvas>
+              <div class="empty-overlay" id="empty2dOverlay">
+                <div class="empty-card">
+                  <h3>Blank OpenMC Canvas</h3>
+                  <p>Add a <strong>Material</strong> (with custom hex color) and a <strong>Shape Module</strong> in the left sidebar, or choose a textbook preset above. Both 2D &amp; 3D views update automatically.</p>
+                  <div class="empty-actions">
+                    <button class="btn btn-primary" id="btnQuickCylinder">+ Add Cylinder</button>
+                    <button class="btn btn-secondary" id="btnQuickLoadPin">Load PWR Pin Preset</button>
+                  </div>
+                </div>
+              </div>
+              <div class="hud-readout" id="hud2d">Hover canvas to inspect coordinates &amp; cell</div>
+            </div>
+          </div>
+
+          <!-- 3D WebGL Panel -->
+          <div class="panel viewport-panel" id="panel3d">
+            <div class="panel-header">
+              <div class="panel-title">
+                <span class="dot-amber"></span>
+                <span>3D Interactive WebGL Geometry</span>
+                <span class="panel-meta" id="meta3d">Solid + Cutaway</span>
+              </div>
+              <div class="panel-controls">
+                <div class="mini-seg" id="mode3dSelector">
+                  <button class="mini-btn active" data-mode="solid">Solid</button>
+                  <button class="mini-btn" data-mode="xray">X-Ray</button>
+                  <button class="mini-btn" data-mode="wire">Wire</button>
+                </div>
+                <div class="mini-seg" id="cam3dPresets">
+                  <button class="mini-btn" data-cam="iso">Iso</button>
+                  <button class="mini-btn" data-cam="top">Top</button>
+                  <button class="mini-btn" data-cam="front">Front</button>
+                  <button class="mini-btn" data-cam="fit">Fit</button>
+                </div>
+                <label class="chk-inline" title="Enable interactive cutaway slice plane in 3D">
+                  <input type="checkbox" id="chkClip3d" />
+                  <span>Cutaway</span>
+                </label>
+                <select id="clipAxis3d" class="mini-select" title="3D clipping axis" disabled>
+                  <option value="z">Z-Cut</option>
+                  <option value="y">Y-Cut</option>
+                  <option value="x">X-Cut</option>
+                </select>
+                <input type="range" id="clipSlider3d" min="-50" max="50" step="0.25" value="0" disabled title="3D cutaway plane position (cm)" />
+              </div>
+            </div>
+            <div class="canvas-wrap" id="container3d">
+              <div class="hud-readout" id="hud3d">Drag: Orbit • Scroll: Zoom • Right-Drag: Pan • Click mesh to inspect</div>
+              <div class="webgl-fallback" id="webglFallback" hidden>
+                <strong>3D Renderer Unavailable:</strong> Three.js could not be loaded (check network connection or WebGL support). The 2D CSG cross-section and Python generator remain fully functional.
+              </div>
+            </div>
+          </div>
+
+          <!-- Live OpenMC Python Script Panel -->
+          <div class="panel code-panel" id="panelCode">
+            <div class="panel-header">
+              <div class="panel-title">
+                <span class="dot-green"></span>
+                <span>Live OpenMC Python Input (<code class="inline-code">model.py</code>)</span>
+                <span class="panel-meta" id="metaCode">0 lines</span>
+              </div>
+              <div class="panel-controls">
+                <label class="chk-inline" title="Include openmc.Plots block using exact Material hex colors">
+                  <input type="checkbox" id="chkIncludePlots" checked />
+                  <span>Include Plots</span>
+                </label>
+                <button class="btn btn-mini" id="btnCopyCodeMini">Copy</button>
+              </div>
+            </div>
+            <pre class="code-view" id="codeOutput"><code id="codeHighlight"></code></pre>
+          </div>
+        </div>
+
+        <!-- Bottom Validation & Material Legend Strip -->
+        <footer class="status-strip">
+          <div class="validator-bar" id="validatorBar"></div>
+          <div class="legend-strip" id="legendStrip"></div>
+        </footer>
+      </section>
+    </main>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
