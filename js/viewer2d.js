@@ -156,8 +156,8 @@ export class Viewer2D {
     const ctx = this.ctx;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    const isLight = document.documentElement.getAttribute('data-theme') === 'light';
-    ctx.fillStyle = isLight ? '#f8fafc' : '#0b1120';
+    const isLight = document.documentElement.getAttribute('data-theme') !== 'dark';
+    ctx.fillStyle = isLight ? '#ffffff' : '#10141c';
     ctx.fillRect(0, 0, cw, ch);
 
     const hasContent = (state.shapes?.length > 0) || state.lattice?.enabled;
@@ -250,25 +250,29 @@ export class Viewer2D {
     for (let u = Math.floor(uMin / step) * step; u <= uMax; u += step) {
       const [sx] = this.worldToScreen(u, 0);
       const isZero = Math.abs(u) < step * 1e-4;
-      ctx.strokeStyle = isZero ? 'rgba(56, 189, 248, 0.45)' : (isLight ? 'rgba(15,23,42,0.08)' : 'rgba(148,163,184,0.12)');
+      ctx.strokeStyle = isZero
+        ? (isLight ? 'rgba(24, 49, 79, 0.38)' : 'rgba(56, 189, 248, 0.45)')
+        : (isLight ? 'rgba(24, 49, 79, 0.08)' : 'rgba(148, 163, 184, 0.12)');
       ctx.beginPath(); ctx.moveTo(sx, 0); ctx.lineTo(sx, ch); ctx.stroke();
-      ctx.fillStyle = isLight ? '#475569' : '#94a3b8';
+      ctx.fillStyle = isLight ? '#4b5d73' : '#94a3b8';
       ctx.fillText(Number(u.toFixed(3)).toString(), sx + 3, 12);
     }
 
     for (let v = Math.floor(vMin / step) * step; v <= vMax; v += step) {
       const [, sy] = this.worldToScreen(0, v);
       const isZero = Math.abs(v) < step * 1e-4;
-      ctx.strokeStyle = isZero ? 'rgba(56, 189, 248, 0.45)' : (isLight ? 'rgba(15,23,42,0.08)' : 'rgba(148,163,184,0.12)');
+      ctx.strokeStyle = isZero
+        ? (isLight ? 'rgba(24, 49, 79, 0.38)' : 'rgba(56, 189, 248, 0.45)')
+        : (isLight ? 'rgba(24, 49, 79, 0.08)' : 'rgba(148, 163, 184, 0.12)');
       ctx.beginPath(); ctx.moveTo(0, sy); ctx.lineTo(cw, sy); ctx.stroke();
-      ctx.fillStyle = isLight ? '#475569' : '#94a3b8';
+      ctx.fillStyle = isLight ? '#4b5d73' : '#94a3b8';
       ctx.fillText(Number(v.toFixed(3)).toString(), 4, sy - 3);
     }
 
-    ctx.fillStyle = '#38bdf8';
-    ctx.font = '600 11px "Inter", sans-serif';
-    ctx.fillText(uLbl, cw - 48, ch - 12);
-    ctx.fillText(vLbl, 28, 24);
+    ctx.fillStyle = isLight ? '#18314f' : '#7dd3fc';
+    ctx.font = '600 11px "IBM Plex Sans", sans-serif';
+    ctx.fillText(uLbl, cw - 52, ch - 12);
+    ctx.fillText(vLbl, 34, 24);
   }
 
   #drawSourceOverlay(ctx, state) {

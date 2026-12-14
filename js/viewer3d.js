@@ -37,8 +37,9 @@ export class Viewer3D {
       this.renderer.localClippingEnabled = true;
       this.container.insertBefore(this.renderer.domElement, this.hudEl);
 
+      const isLight = document.documentElement.getAttribute('data-theme') !== 'dark';
       this.scene = new THREE.Scene();
-      this.scene.background = new THREE.Color('#0b1120');
+      this.scene.background = new THREE.Color(isLight ? '#f8fafc' : '#10141c');
 
       this.camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 5000);
       this.camera.up.set(0, 0, 1); // OpenMC Z-up convention!
@@ -60,7 +61,7 @@ export class Viewer3D {
       this.axes = new THREE.AxesHelper(6);
       this.scene.add(this.axes);
 
-      this.grid = new THREE.GridHelper(40, 20, 0x334155, 0x1e293b);
+      this.grid = new THREE.GridHelper(40, 20, isLight ? 0x94a3b8 : 0x334155, isLight ? 0xe2e8f0 : 0x1e293b);
       this.grid.rotation.x = Math.PI / 2; // XY ground plane in Z-up
       this.scene.add(this.grid);
 
@@ -120,7 +121,14 @@ export class Viewer3D {
 
   setTheme(isLight) {
     if (!this.ready) return;
-    this.scene.background = new this.THREE.Color(isLight ? '#eef2f7' : '#0b1120');
+    this.scene.background = new this.THREE.Color(isLight ? '#f8fafc' : '#10141c');
+    if (this.grid) {
+      this.scene.remove(this.grid);
+      this.grid.geometry.dispose();
+    }
+    this.grid = new this.THREE.GridHelper(40, 20, isLight ? 0x94a3b8 : 0x334155, isLight ? 0xe2e8f0 : 0x1e293b);
+    this.grid.rotation.x = Math.PI / 2;
+    this.scene.add(this.grid);
   }
 
   setCameraPreset(preset) {

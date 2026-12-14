@@ -164,6 +164,8 @@ function runAutorunPipeline(state, meta) {
   latestPythonCode = code;
   codeHighlight.innerHTML = highlightPython(code);
   metaCode.textContent = `${lineCount} lines`;
+  const drawerLinesBadge = document.getElementById('drawerLinesBadge');
+  if (drawerLinesBadge) drawerLinesBadge.textContent = `${lineCount} lines`;
 
   updateLegendAndValidation(state);
 
@@ -262,16 +264,50 @@ window.addEventListener('keydown', e => {
   } else if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey))) {
     e.preventDefault();
     store.redo();
+  } else if ((e.ctrlKey || e.metaKey) && e.key === '`') {
+    e.preventDefault();
+    toggleCodeDrawer();
   }
 });
+
+// Collapsible Live model.py Drawer
+const workbenchEl = document.querySelector('.workbench');
+const btnToggleCodeDrawer = document.getElementById('btnToggleCodeDrawer');
+const btnCloseCodeDrawer = document.getElementById('btnCloseCodeDrawer');
+
+function setCodeDrawer(open) {
+  if (!workbenchEl) return;
+  workbenchEl.setAttribute('data-drawer', open ? 'open' : 'closed');
+  if (btnToggleCodeDrawer) btnToggleCodeDrawer.setAttribute('aria-expanded', String(open));
+  setTimeout(() => viewer2d.render(store.getState()), 50);
+}
+
+function toggleCodeDrawer() {
+  const isOpen = workbenchEl?.getAttribute('data-drawer') === 'open';
+  setCodeDrawer(!isOpen);
+}
+
+if (btnToggleCodeDrawer) {
+  btnToggleCodeDrawer.addEventListener('click', () => setCodeDrawer(true));
+}
+if (btnCloseCodeDrawer) {
+  btnCloseCodeDrawer.addEventListener('click', () => {
+    const curLayout = workbenchEl?.getAttribute('data-layout');
+    if (curLayout === 'split' || curLayout === 'code') {
+      document.getElementById('layoutVisual')?.click();
+    }
+    setCodeDrawer(false);
+  });
+}
 
 // Layout Switcher
 document.querySelectorAll('.seg-btn[data-layout]').forEach(btn => {
   btn.addEventListener('click', () => {
     document.querySelectorAll('.seg-btn[data-layout]').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
-    document.querySelector('.workbench').setAttribute('data-layout', btn.dataset.layout);
-    setTimeout(() => viewer2d.render(store.getState()), 40);
+    workbenchEl.setAttribute('data-layout', btn.dataset.layout);
+    if (btn.dataset.layout === 'visual') setCodeDrawer(false);
+    setTimeout(() => viewer2d.render(store.getState()), 50);
   });
 });
 

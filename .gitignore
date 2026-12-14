@@ -7,3 +7,5 @@ __pycache__/
 *.png
 .gemini/
 .impeccable/config.local.json
+.impeccable/mocks/
+.impeccable/critique/
