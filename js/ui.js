@@ -4,7 +4,10 @@ import {
   MATERIAL_LIBRARY,
   SAB_TABLES,
   REFERENCE_SECTIONS,
-  DOC_BASE
+  DOC_BASE,
+  BOUNDARY_TYPES,
+  getShapeSurfaceSpecs,
+  getSurfaceBoundary
 } from './openmcCatalog.js';
 import { computeShapeVolume } from './csgEngine.js';
 import { uid, clone, hexToRgbTuple } from './state.js';
@@ -184,6 +187,37 @@ function renderGeometryTab(container, state, store, { showToast }) {
             </div>`;
         }).join('');
 
+        const surfSpecs = getShapeSurfaceSpecs(sh);
+        const hasCustomSurfBC = surfSpecs.some(sp => {
+          const cur = getSurfaceBoundary(sh, sp);
+          const def = sp.defaultToShapeBC ? (sh.boundaryType || 'transmission') : 'transmission';
+          return cur !== def;
+        });
+        const bcSummaryText = hasCustomSurfBC
+          ? 'per-surface BC'
+          : (sh.boundaryType || 'transmission');
+
+        const surfBcHtml = surfSpecs.length > 0 ? `
+          <details class="surface-bc-details field full" ${hasCustomSurfBC ? 'open' : ''}>
+            <summary class="surface-bc-summary">
+              <span>Per-Surface Boundaries (${surfSpecs.length})</span>
+              ${hasCustomSurfBC ? '<span class="surface-bc-badge">Custom</span>' : '<span class="surface-bc-hint">Override individual planes / walls</span>'}
+            </summary>
+            <div class="surface-bc-grid">
+              ${surfSpecs.map(sp => {
+                const cur = getSurfaceBoundary(sh, sp);
+                return `
+                  <div class="surface-bc-row">
+                    <label for="sbc_${sh.id}_${sp.key}">${escHtml(sp.label)}</label>
+                    <select id="sbc_${sh.id}_${sp.key}" data-surf-bc="${sp.key}" data-shp="${sh.id}">
+                      ${BOUNDARY_TYPES.map(bt => `<option value="${bt}" ${cur === bt ? 'selected' : ''}>${bt}</option>`).join('')}
+                    </select>
+                  </div>`;
+              }).join('')}
+            </div>
+          </details>
+        ` : '';
+
         return `
           <div class="card ${isExpanded ? 'selected' : ''}" data-shape-card="${sh.id}">
             <div class="card-head">
@@ -203,7 +237,7 @@ function renderGeometryTab(container, state, store, { showToast }) {
 
             ${!isExpanded ? `
               <div class="card-summary-line">
-                <span>${escHtml(mat?.name || 'Void')} • ${escHtml(sh.boundaryType || 'transmission')} • ${escHtml(sh.universe || 'root')}</span>
+                <span>${escHtml(mat?.name || 'Void')} • ${escHtml(bcSummaryText)} • ${escHtml(sh.universe || 'root')}</span>
                 <span>${vol.volumeCm3 != null ? `${vol.volumeCm3.toFixed(2)} cm³` : 'CSG'}</span>
               </div>
             ` : `
@@ -217,20 +251,17 @@ function renderGeometryTab(container, state, store, { showToast }) {
                 </div>
                 <div class="field">
                   <label>
-                    <span>Boundary Type</span>
+                    <span>Boundary Type (All)</span>
                     <button type="button" class="help-btn" data-help-toggle="bc_${sh.id}" aria-label="Explain OpenMC boundary conditions">?</button>
                   </label>
                   <select data-shp-prop="boundaryType" data-shp="${sh.id}">
-                    <option value="transmission" ${sh.boundaryType === 'transmission' ? 'selected' : ''}>transmission</option>
-                    <option value="vacuum" ${sh.boundaryType === 'vacuum' ? 'selected' : ''}>vacuum</option>
-                    <option value="reflective" ${sh.boundaryType === 'reflective' ? 'selected' : ''}>reflective</option>
-                    <option value="periodic" ${sh.boundaryType === 'periodic' ? 'selected' : ''}>periodic</option>
-                    <option value="white" ${sh.boundaryType === 'white' ? 'selected' : ''}>white</option>
+                    ${BOUNDARY_TYPES.map(bt => `<option value="${bt}" ${(sh.boundaryType || 'transmission') === bt ? 'selected' : ''}>${bt}</option>`).join('')}
                   </select>
                 </div>
                 <div class="field full help-box" id="help_bc_${sh.id}" hidden>
-                  <strong>transmission:</strong> particles pass across surface. <strong>vacuum:</strong> particles terminate at outer model boundary. <strong>reflective:</strong> mirrors particles (infinite lattice unit cell).
+                  <strong>transmission:</strong> particles pass across surface. <strong>vacuum:</strong> particles terminate at outer model boundary. <strong>reflective:</strong> mirrors particles. Use <strong>Per-Surface Boundaries</strong> below to set each plane/cylinder independently.
                 </div>
+                ${surfBcHtml}
                 <div class="field">
                   <label>Universe</label>
                   <select data-shp-prop="universe" data-shp="${sh.id}">
@@ -332,7 +363,17 @@ function renderGeometryTab(container, state, store, { showToast }) {
   container.querySelectorAll('[data-shp-prop]').forEach(el => {
     el.addEventListener('change', () => {
       const val = el.value === '' && el.dataset.shpProp === 'materialId' ? null : el.value;
-      store.updateShape(el.dataset.shp, { [el.dataset.shpProp]: val });
+      if (el.dataset.shpProp === 'boundaryType') {
+        store.updateShape(el.dataset.shp, { boundaryType: val, surfaceBoundaries: null }, 'update_shape_structure');
+      } else {
+        store.updateShape(el.dataset.shp, { [el.dataset.shpProp]: val });
+      }
+    });
+  });
+
+  container.querySelectorAll('[data-surf-bc]').forEach(el => {
+    el.addEventListener('change', () => {
+      store.updateShape(el.dataset.shp, { surfaceBoundaries: { [el.dataset.surfBc]: el.value } }, 'update_shape_structure');
     });
   });
 
@@ -353,9 +394,18 @@ function renderGeometryTab(container, state, store, { showToast }) {
         if (bad) return;
         store.updateShape(el.dataset.shp, { params: { [el.dataset.param]: val } });
       } else {
-        store.updateShape(el.dataset.shp, { params: { [el.dataset.param]: el.value } });
+        const structural = el.dataset.param === 'axis' || el.dataset.param === 'mode' || el.dataset.param === 'sheet';
+        store.updateShape(el.dataset.shp, { params: { [el.dataset.param]: el.value } }, structural ? 'update_shape_structure' : 'update_shape');
       }
     });
+    if (el.type === 'number' && el.dataset.param === 'rIn') {
+      el.addEventListener('change', () => {
+        const val = parseFloat(el.value);
+        if (!Number.isNaN(val) && val >= 0) {
+          store.updateShape(el.dataset.shp, { params: { rIn: val } }, 'update_shape_structure');
+        }
+      });
+    }
   });
 
   container.querySelectorAll('[data-del-shp]').forEach(btn =>

@@ -167,18 +167,24 @@ class StateStore {
     return id;
   }
 
-  updateShape(id, patch) {
+  updateShape(id, patch, reason = 'update_shape') {
     this.setState(s => {
       const idx = s.shapes.findIndex(sh => sh.id === id);
       if (idx !== -1) {
+        const nextSurfBC = patch.surfaceBoundaries === null
+          ? {}
+          : patch.surfaceBoundaries
+            ? { ...(s.shapes[idx].surfaceBoundaries || {}), ...patch.surfaceBoundaries }
+            : s.shapes[idx].surfaceBoundaries;
         s.shapes[idx] = {
           ...s.shapes[idx],
           ...patch,
-          params: patch.params ? { ...s.shapes[idx].params, ...patch.params } : s.shapes[idx].params
+          params: patch.params ? { ...s.shapes[idx].params, ...patch.params } : s.shapes[idx].params,
+          surfaceBoundaries: nextSurfBC
         };
       }
       return s;
-    }, { reason: 'update_shape' });
+    }, { reason });
   }
 
   deleteShape(id) {

@@ -1,5 +1,6 @@
 // Clean OpenMC Python API (openmc.Model) script generator + lightweight syntax highlighter.
 import { hexToRgbTuple, sanitizePyVar } from './state.js';
+import { getShapeSurfaceSpecs, getSurfaceBoundary } from './openmcCatalog.js';
 
 function num(v, d = 4) {
   const n = Number(v);
@@ -90,9 +91,12 @@ export function generateOpenMCScript(state) {
     const rv = regionVarById.get(sh.id);
     const cv = cellVarById.get(sh.id);
     const p = sh.params || {};
-    const bc = sh.boundaryType && sh.boundaryType !== 'transmission'
-      ? `, boundary_type=${JSON.stringify(sh.boundaryType)}`
-      : '';
+    const surfSpecs = getShapeSurfaceSpecs(sh);
+    const bcArg = (key) => {
+      const spec = surfSpecs.find(sp => sp.key === key) || { key, defaultToShapeBC: key !== 'inner' && key !== 'apex' };
+      const bt = getSurfaceBoundary(sh, spec);
+      return bt && bt !== 'transmission' ? `, boundary_type=${JSON.stringify(bt)}` : '';
+    };
 
     lines.push(`# --- ${sh.name} (${sh.type}) ---`);
     if (sh.type === 'cylinder') {
@@ -102,35 +106,35 @@ export function generateOpenMCScript(state) {
       const hL = (Number(p.length) || 0) / 2;
       if (rIn > 0) {
         if (ax === 'z') {
-          lines.push(`${v}_in = openmc.ZCylinder(x0=${num(p.x0)}, y0=${num(p.y0)}, r=${num(rIn)})`);
-          lines.push(`${v}_out = openmc.ZCylinder(x0=${num(p.x0)}, y0=${num(p.y0)}, r=${rOut}${bc})`);
-          lines.push(`${v}_top = openmc.ZPlane(z0=${num((Number(p.z0) || 0) + hL)}${bc})`);
-          lines.push(`${v}_bot = openmc.ZPlane(z0=${num((Number(p.z0) || 0) - hL)}${bc})`);
+          lines.push(`${v}_in = openmc.ZCylinder(x0=${num(p.x0)}, y0=${num(p.y0)}, r=${num(rIn)}${bcArg('inner')})`);
+          lines.push(`${v}_out = openmc.ZCylinder(x0=${num(p.x0)}, y0=${num(p.y0)}, r=${rOut}${bcArg('outer')})`);
+          lines.push(`${v}_top = openmc.ZPlane(z0=${num((Number(p.z0) || 0) + hL)}${bcArg('top')})`);
+          lines.push(`${v}_bot = openmc.ZPlane(z0=${num((Number(p.z0) || 0) - hL)}${bcArg('bottom')})`);
         } else if (ax === 'y') {
-          lines.push(`${v}_in = openmc.YCylinder(x0=${num(p.x0)}, z0=${num(p.z0)}, r=${num(rIn)})`);
-          lines.push(`${v}_out = openmc.YCylinder(x0=${num(p.x0)}, z0=${num(p.z0)}, r=${rOut}${bc})`);
-          lines.push(`${v}_top = openmc.YPlane(y0=${num((Number(p.y0) || 0) + hL)}${bc})`);
-          lines.push(`${v}_bot = openmc.YPlane(y0=${num((Number(p.y0) || 0) - hL)}${bc})`);
+          lines.push(`${v}_in = openmc.YCylinder(x0=${num(p.x0)}, z0=${num(p.z0)}, r=${num(rIn)}${bcArg('inner')})`);
+          lines.push(`${v}_out = openmc.YCylinder(x0=${num(p.x0)}, z0=${num(p.z0)}, r=${rOut}${bcArg('outer')})`);
+          lines.push(`${v}_top = openmc.YPlane(y0=${num((Number(p.y0) || 0) + hL)}${bcArg('top')})`);
+          lines.push(`${v}_bot = openmc.YPlane(y0=${num((Number(p.y0) || 0) - hL)}${bcArg('bottom')})`);
         } else {
-          lines.push(`${v}_in = openmc.XCylinder(y0=${num(p.y0)}, z0=${num(p.z0)}, r=${num(rIn)})`);
-          lines.push(`${v}_out = openmc.XCylinder(y0=${num(p.y0)}, z0=${num(p.z0)}, r=${rOut}${bc})`);
-          lines.push(`${v}_top = openmc.XPlane(x0=${num((Number(p.x0) || 0) + hL)}${bc})`);
-          lines.push(`${v}_bot = openmc.XPlane(x0=${num((Number(p.x0) || 0) - hL)}${bc})`);
+          lines.push(`${v}_in = openmc.XCylinder(y0=${num(p.y0)}, z0=${num(p.z0)}, r=${num(rIn)}${bcArg('inner')})`);
+          lines.push(`${v}_out = openmc.XCylinder(y0=${num(p.y0)}, z0=${num(p.z0)}, r=${rOut}${bcArg('outer')})`);
+          lines.push(`${v}_top = openmc.XPlane(x0=${num((Number(p.x0) || 0) + hL)}${bcArg('top')})`);
+          lines.push(`${v}_bot = openmc.XPlane(x0=${num((Number(p.x0) || 0) - hL)}${bcArg('bottom')})`);
         }
         lines.push(`${rv} = +${v}_in & -${v}_out & +${v}_bot & -${v}_top`);
       } else {
         if (ax === 'z') {
-          lines.push(`${v}_cyl = openmc.ZCylinder(x0=${num(p.x0)}, y0=${num(p.y0)}, r=${rOut}${bc})`);
-          lines.push(`${v}_top = openmc.ZPlane(z0=${num((Number(p.z0) || 0) + hL)}${bc})`);
-          lines.push(`${v}_bot = openmc.ZPlane(z0=${num((Number(p.z0) || 0) - hL)}${bc})`);
+          lines.push(`${v}_cyl = openmc.ZCylinder(x0=${num(p.x0)}, y0=${num(p.y0)}, r=${rOut}${bcArg('outer')})`);
+          lines.push(`${v}_top = openmc.ZPlane(z0=${num((Number(p.z0) || 0) + hL)}${bcArg('top')})`);
+          lines.push(`${v}_bot = openmc.ZPlane(z0=${num((Number(p.z0) || 0) - hL)}${bcArg('bottom')})`);
         } else if (ax === 'y') {
-          lines.push(`${v}_cyl = openmc.YCylinder(x0=${num(p.x0)}, z0=${num(p.z0)}, r=${rOut}${bc})`);
-          lines.push(`${v}_top = openmc.YPlane(y0=${num((Number(p.y0) || 0) + hL)}${bc})`);
-          lines.push(`${v}_bot = openmc.YPlane(y0=${num((Number(p.y0) || 0) - hL)}${bc})`);
+          lines.push(`${v}_cyl = openmc.YCylinder(x0=${num(p.x0)}, z0=${num(p.z0)}, r=${rOut}${bcArg('outer')})`);
+          lines.push(`${v}_top = openmc.YPlane(y0=${num((Number(p.y0) || 0) + hL)}${bcArg('top')})`);
+          lines.push(`${v}_bot = openmc.YPlane(y0=${num((Number(p.y0) || 0) - hL)}${bcArg('bottom')})`);
         } else {
-          lines.push(`${v}_cyl = openmc.XCylinder(y0=${num(p.y0)}, z0=${num(p.z0)}, r=${rOut}${bc})`);
-          lines.push(`${v}_top = openmc.XPlane(x0=${num((Number(p.x0) || 0) + hL)}${bc})`);
-          lines.push(`${v}_bot = openmc.XPlane(x0=${num((Number(p.x0) || 0) - hL)}${bc})`);
+          lines.push(`${v}_cyl = openmc.XCylinder(y0=${num(p.y0)}, z0=${num(p.z0)}, r=${rOut}${bcArg('outer')})`);
+          lines.push(`${v}_top = openmc.XPlane(x0=${num((Number(p.x0) || 0) + hL)}${bcArg('top')})`);
+          lines.push(`${v}_bot = openmc.XPlane(x0=${num((Number(p.x0) || 0) - hL)}${bcArg('bottom')})`);
         }
         lines.push(`${rv} = -${v}_cyl & +${v}_bot & -${v}_top`);
       }
@@ -138,48 +142,48 @@ export function generateOpenMCScript(state) {
       const ax = p.axis || 'z';
       const hL = (Number(p.length) || 0) / 2;
       if (ax === 'z') {
-        lines.push(`${v}_in = openmc.ZCylinder(x0=${num(p.x0)}, y0=${num(p.y0)}, r=${num(p.rIn)})`);
-        lines.push(`${v}_out = openmc.ZCylinder(x0=${num(p.x0)}, y0=${num(p.y0)}, r=${num(p.rOut)}${bc})`);
-        lines.push(`${v}_top = openmc.ZPlane(z0=${num((Number(p.z0) || 0) + hL)}${bc})`);
-        lines.push(`${v}_bot = openmc.ZPlane(z0=${num((Number(p.z0) || 0) - hL)}${bc})`);
+        lines.push(`${v}_in = openmc.ZCylinder(x0=${num(p.x0)}, y0=${num(p.y0)}, r=${num(p.rIn)}${bcArg('inner')})`);
+        lines.push(`${v}_out = openmc.ZCylinder(x0=${num(p.x0)}, y0=${num(p.y0)}, r=${num(p.rOut)}${bcArg('outer')})`);
+        lines.push(`${v}_top = openmc.ZPlane(z0=${num((Number(p.z0) || 0) + hL)}${bcArg('top')})`);
+        lines.push(`${v}_bot = openmc.ZPlane(z0=${num((Number(p.z0) || 0) - hL)}${bcArg('bottom')})`);
       } else if (ax === 'y') {
-        lines.push(`${v}_in = openmc.YCylinder(x0=${num(p.x0)}, z0=${num(p.z0)}, r=${num(p.rIn)})`);
-        lines.push(`${v}_out = openmc.YCylinder(x0=${num(p.x0)}, z0=${num(p.z0)}, r=${num(p.rOut)}${bc})`);
-        lines.push(`${v}_top = openmc.YPlane(y0=${num((Number(p.y0) || 0) + hL)}${bc})`);
-        lines.push(`${v}_bot = openmc.YPlane(y0=${num((Number(p.y0) || 0) - hL)}${bc})`);
+        lines.push(`${v}_in = openmc.YCylinder(x0=${num(p.x0)}, z0=${num(p.z0)}, r=${num(p.rIn)}${bcArg('inner')})`);
+        lines.push(`${v}_out = openmc.YCylinder(x0=${num(p.x0)}, z0=${num(p.z0)}, r=${num(p.rOut)}${bcArg('outer')})`);
+        lines.push(`${v}_top = openmc.YPlane(y0=${num((Number(p.y0) || 0) + hL)}${bcArg('top')})`);
+        lines.push(`${v}_bot = openmc.YPlane(y0=${num((Number(p.y0) || 0) - hL)}${bcArg('bottom')})`);
       } else {
-        lines.push(`${v}_in = openmc.XCylinder(y0=${num(p.y0)}, z0=${num(p.z0)}, r=${num(p.rIn)})`);
-        lines.push(`${v}_out = openmc.XCylinder(y0=${num(p.y0)}, z0=${num(p.z0)}, r=${num(p.rOut)}${bc})`);
-        lines.push(`${v}_top = openmc.XPlane(x0=${num((Number(p.x0) || 0) + hL)}${bc})`);
-        lines.push(`${v}_bot = openmc.XPlane(x0=${num((Number(p.x0) || 0) - hL)}${bc})`);
+        lines.push(`${v}_in = openmc.XCylinder(y0=${num(p.y0)}, z0=${num(p.z0)}, r=${num(p.rIn)}${bcArg('inner')})`);
+        lines.push(`${v}_out = openmc.XCylinder(y0=${num(p.y0)}, z0=${num(p.z0)}, r=${num(p.rOut)}${bcArg('outer')})`);
+        lines.push(`${v}_top = openmc.XPlane(x0=${num((Number(p.x0) || 0) + hL)}${bcArg('top')})`);
+        lines.push(`${v}_bot = openmc.XPlane(x0=${num((Number(p.x0) || 0) - hL)}${bcArg('bottom')})`);
       }
       lines.push(`${rv} = +${v}_in & -${v}_out & +${v}_bot & -${v}_top`);
     } else if (sh.type === 'box') {
       const hz = (Number(p.wz) || 0) / 2;
-      lines.push(`${v}_prism = openmc.model.RectangularPrism(width=${num(p.wx)}, height=${num(p.wy)}, axis='z', origin=(${num(p.x0)}, ${num(p.y0)})${bc})`);
-      lines.push(`${v}_top = openmc.ZPlane(z0=${num((Number(p.z0) || 0) + hz)}${bc})`);
-      lines.push(`${v}_bot = openmc.ZPlane(z0=${num((Number(p.z0) || 0) - hz)}${bc})`);
+      lines.push(`${v}_prism = openmc.model.RectangularPrism(width=${num(p.wx)}, height=${num(p.wy)}, axis='z', origin=(${num(p.x0)}, ${num(p.y0)})${bcArg('prism')})`);
+      lines.push(`${v}_top = openmc.ZPlane(z0=${num((Number(p.z0) || 0) + hz)}${bcArg('top')})`);
+      lines.push(`${v}_bot = openmc.ZPlane(z0=${num((Number(p.z0) || 0) - hz)}${bcArg('bottom')})`);
       lines.push(`${rv} = -${v}_prism & +${v}_bot & -${v}_top`);
     } else if (sh.type === 'sphere') {
       const rIn = Math.max(0, Number(p.rIn) || 0);
       const rOut = num(p.rOut ?? p.r);
       if (rIn > 0) {
-        lines.push(`${v}_in = openmc.Sphere(x0=${num(p.x0)}, y0=${num(p.y0)}, z0=${num(p.z0)}, r=${num(rIn)})`);
-        lines.push(`${v}_out = openmc.Sphere(x0=${num(p.x0)}, y0=${num(p.y0)}, z0=${num(p.z0)}, r=${rOut}${bc})`);
+        lines.push(`${v}_in = openmc.Sphere(x0=${num(p.x0)}, y0=${num(p.y0)}, z0=${num(p.z0)}, r=${num(rIn)}${bcArg('inner')})`);
+        lines.push(`${v}_out = openmc.Sphere(x0=${num(p.x0)}, y0=${num(p.y0)}, z0=${num(p.z0)}, r=${rOut}${bcArg('outer')})`);
         lines.push(`${rv} = +${v}_in & -${v}_out`);
       } else {
-        lines.push(`${v}_sph = openmc.Sphere(x0=${num(p.x0)}, y0=${num(p.y0)}, z0=${num(p.z0)}, r=${rOut}${bc})`);
+        lines.push(`${v}_sph = openmc.Sphere(x0=${num(p.x0)}, y0=${num(p.y0)}, z0=${num(p.z0)}, r=${rOut}${bcArg('outer')})`);
         lines.push(`${rv} = -${v}_sph`);
       }
     } else if (sh.type === 'sphere_shell') {
-      lines.push(`${v}_in = openmc.Sphere(x0=${num(p.x0)}, y0=${num(p.y0)}, z0=${num(p.z0)}, r=${num(p.rIn)})`);
-      lines.push(`${v}_out = openmc.Sphere(x0=${num(p.x0)}, y0=${num(p.y0)}, z0=${num(p.z0)}, r=${num(p.rOut)}${bc})`);
+      lines.push(`${v}_in = openmc.Sphere(x0=${num(p.x0)}, y0=${num(p.y0)}, z0=${num(p.z0)}, r=${num(p.rIn)}${bcArg('inner')})`);
+      lines.push(`${v}_out = openmc.Sphere(x0=${num(p.x0)}, y0=${num(p.y0)}, z0=${num(p.z0)}, r=${num(p.rOut)}${bcArg('outer')})`);
       lines.push(`${rv} = +${v}_in & -${v}_out`);
     } else if (sh.type === 'hex_prism') {
       const hz = (Number(p.length) || 0) / 2;
-      lines.push(`${v}_hex = openmc.model.HexagonalPrism(edge_length=${num(p.edgeLength)}, orientation=${JSON.stringify(p.orientation || 'y')}, origin=(${num(p.x0)}, ${num(p.y0)})${bc})`);
-      lines.push(`${v}_top = openmc.ZPlane(z0=${num((Number(p.z0) || 0) + hz)}${bc})`);
-      lines.push(`${v}_bot = openmc.ZPlane(z0=${num((Number(p.z0) || 0) - hz)}${bc})`);
+      lines.push(`${v}_hex = openmc.model.HexagonalPrism(edge_length=${num(p.edgeLength)}, orientation=${JSON.stringify(p.orientation || 'y')}, origin=(${num(p.x0)}, ${num(p.y0)})${bcArg('prism')})`);
+      lines.push(`${v}_top = openmc.ZPlane(z0=${num((Number(p.z0) || 0) + hz)}${bcArg('top')})`);
+      lines.push(`${v}_bot = openmc.ZPlane(z0=${num((Number(p.z0) || 0) - hz)}${bcArg('bottom')})`);
       lines.push(`${rv} = -${v}_hex & +${v}_bot & -${v}_top`);
     } else if (sh.type === 'cone') {
       const L = Number(p.length) || 1;
@@ -189,22 +193,22 @@ export function generateOpenMCScript(state) {
       const zBot = z0 - L / 2;
       const zTop = z0 + L / 2;
       if (Math.abs(rB - rT) < 1e-6) {
-        lines.push(`${v}_cyl = openmc.ZCylinder(x0=${num(p.x0)}, y0=${num(p.y0)}, r=${num(rB)}${bc})`);
-        lines.push(`${v}_top = openmc.ZPlane(z0=${num(zTop)}${bc})`);
-        lines.push(`${v}_bot = openmc.ZPlane(z0=${num(zBot)}${bc})`);
+        lines.push(`${v}_cyl = openmc.ZCylinder(x0=${num(p.x0)}, y0=${num(p.y0)}, r=${num(rB)}${bcArg('outer')})`);
+        lines.push(`${v}_top = openmc.ZPlane(z0=${num(zTop)}${bcArg('top')})`);
+        lines.push(`${v}_bot = openmc.ZPlane(z0=${num(zBot)}${bcArg('bottom')})`);
         lines.push(`${rv} = -${v}_cyl & +${v}_bot & -${v}_top`);
       } else {
         const slope = (rT - rB) / L;
         const zApex = zBot - rB / slope;
-        lines.push(`${v}_cone = openmc.ZCone(x0=${num(p.x0)}, y0=${num(p.y0)}, z0=${num(zApex)}, r2=${num(slope * slope, 6)}${bc})`);
-        lines.push(`${v}_top = openmc.ZPlane(z0=${num(zTop)}${bc})`);
-        lines.push(`${v}_bot = openmc.ZPlane(z0=${num(zBot)}${bc})`);
+        lines.push(`${v}_cone = openmc.ZCone(x0=${num(p.x0)}, y0=${num(p.y0)}, z0=${num(zApex)}, r2=${num(slope * slope, 6)}${bcArg('outer')})`);
+        lines.push(`${v}_top = openmc.ZPlane(z0=${num(zTop)}${bcArg('top')})`);
+        lines.push(`${v}_bot = openmc.ZPlane(z0=${num(zBot)}${bcArg('bottom')})`);
         lines.push(`${rv} = -${v}_cone & +${v}_bot & -${v}_top`);
       }
     } else if (sh.type === 'torus') {
       const ax = p.axis || 'z';
       const cls = ax === 'x' ? 'XTorus' : ax === 'y' ? 'YTorus' : 'ZTorus';
-      lines.push(`${v}_tor = openmc.${cls}(x0=${num(p.x0)}, y0=${num(p.y0)}, z0=${num(p.z0)}, a=${num(p.a)}, b=${num(p.b)}, c=${num(p.c)}${bc})`);
+      lines.push(`${v}_tor = openmc.${cls}(x0=${num(p.x0)}, y0=${num(p.y0)}, z0=${num(p.z0)}, a=${num(p.a)}, b=${num(p.b)}, c=${num(p.c)}${bcArg('outer')})`);
       lines.push(`${rv} = -${v}_tor`);
     } else if (sh.type === 'zplane' || sh.type === 'xplane' || sh.type === 'yplane') {
       const axisChar = sh.type[0];
@@ -212,16 +216,16 @@ export function generateOpenMCScript(state) {
       const coordKey = `${axisChar}0`;
       const c0 = Number(p[coordKey]) || 0;
       if (p.mode === 'halfspace') {
-        lines.push(`${v}_pln = openmc.${cls}(${coordKey}=${num(c0)}${bc})`);
+        lines.push(`${v}_pln = openmc.${cls}(${coordKey}=${num(c0)}${bcArg('plane')})`);
         lines.push(`${rv} = ${p.side === 'above' ? '+' : '-'}${v}_pln`);
       } else {
         const ht = Math.max(0.001, Number(p.thickness) || 2) / 2;
-        lines.push(`${v}_lo = openmc.${cls}(${coordKey}=${num(c0 - ht)}${bc})`);
-        lines.push(`${v}_hi = openmc.${cls}(${coordKey}=${num(c0 + ht)}${bc})`);
+        lines.push(`${v}_lo = openmc.${cls}(${coordKey}=${num(c0 - ht)}${bcArg('lo')})`);
+        lines.push(`${v}_hi = openmc.${cls}(${coordKey}=${num(c0 + ht)}${bcArg('hi')})`);
         lines.push(`${rv} = +${v}_lo & -${v}_hi`);
       }
     } else if (sh.type === 'plane') {
-      lines.push(`${v}_pln = openmc.Plane(a=${num(p.a)}, b=${num(p.b)}, c=${num(p.c)}, d=${num(p.d)}${bc})`);
+      lines.push(`${v}_pln = openmc.Plane(a=${num(p.a)}, b=${num(p.b)}, c=${num(p.c)}, d=${num(p.d)}${bcArg('plane')})`);
       lines.push(`${rv} = ${p.side === 'pos' ? '+' : '-'}${v}_pln`);
     } else if (sh.type === 'inf_cylinder') {
       const ax = p.axis || 'z';
@@ -229,20 +233,20 @@ export function generateOpenMCScript(state) {
       const rOut = num(p.rOut ?? p.r);
       if (rIn > 0) {
         if (ax === 'z') {
-          lines.push(`${v}_in = openmc.ZCylinder(x0=${num(p.x0)}, y0=${num(p.y0)}, r=${num(rIn)})`);
-          lines.push(`${v}_out = openmc.ZCylinder(x0=${num(p.x0)}, y0=${num(p.y0)}, r=${rOut}${bc})`);
+          lines.push(`${v}_in = openmc.ZCylinder(x0=${num(p.x0)}, y0=${num(p.y0)}, r=${num(rIn)}${bcArg('inner')})`);
+          lines.push(`${v}_out = openmc.ZCylinder(x0=${num(p.x0)}, y0=${num(p.y0)}, r=${rOut}${bcArg('outer')})`);
         } else if (ax === 'y') {
-          lines.push(`${v}_in = openmc.YCylinder(x0=${num(p.x0)}, z0=${num(p.z0)}, r=${num(rIn)})`);
-          lines.push(`${v}_out = openmc.YCylinder(x0=${num(p.x0)}, z0=${num(p.z0)}, r=${rOut}${bc})`);
+          lines.push(`${v}_in = openmc.YCylinder(x0=${num(p.x0)}, z0=${num(p.z0)}, r=${num(rIn)}${bcArg('inner')})`);
+          lines.push(`${v}_out = openmc.YCylinder(x0=${num(p.x0)}, z0=${num(p.z0)}, r=${rOut}${bcArg('outer')})`);
         } else {
-          lines.push(`${v}_in = openmc.XCylinder(y0=${num(p.y0)}, z0=${num(p.z0)}, r=${num(rIn)})`);
-          lines.push(`${v}_out = openmc.XCylinder(y0=${num(p.y0)}, z0=${num(p.z0)}, r=${rOut}${bc})`);
+          lines.push(`${v}_in = openmc.XCylinder(y0=${num(p.y0)}, z0=${num(p.z0)}, r=${num(rIn)}${bcArg('inner')})`);
+          lines.push(`${v}_out = openmc.XCylinder(y0=${num(p.y0)}, z0=${num(p.z0)}, r=${rOut}${bcArg('outer')})`);
         }
         lines.push(`${rv} = +${v}_in & -${v}_out`);
       } else {
-        if (ax === 'z') lines.push(`${v}_cyl = openmc.ZCylinder(x0=${num(p.x0)}, y0=${num(p.y0)}, r=${rOut}${bc})`);
-        else if (ax === 'y') lines.push(`${v}_cyl = openmc.YCylinder(x0=${num(p.x0)}, z0=${num(p.z0)}, r=${rOut}${bc})`);
-        else lines.push(`${v}_cyl = openmc.XCylinder(y0=${num(p.y0)}, z0=${num(p.z0)}, r=${rOut}${bc})`);
+        if (ax === 'z') lines.push(`${v}_cyl = openmc.ZCylinder(x0=${num(p.x0)}, y0=${num(p.y0)}, r=${rOut}${bcArg('outer')})`);
+        else if (ax === 'y') lines.push(`${v}_cyl = openmc.YCylinder(x0=${num(p.x0)}, z0=${num(p.z0)}, r=${rOut}${bcArg('outer')})`);
+        else lines.push(`${v}_cyl = openmc.XCylinder(y0=${num(p.y0)}, z0=${num(p.z0)}, r=${rOut}${bcArg('outer')})`);
         lines.push(`${rv} = -${v}_cyl`);
       }
     } else if (sh.type === 'inf_cone') {
@@ -250,18 +254,18 @@ export function generateOpenMCScript(state) {
       const cls = ax === 'x' ? 'XCone' : ax === 'y' ? 'YCone' : 'ZCone';
       const pCls = ax === 'x' ? 'XPlane' : ax === 'y' ? 'YPlane' : 'ZPlane';
       const pArg = `${ax}0=${num(p[`${ax}0`])}`;
-      lines.push(`${v}_cone = openmc.${cls}(x0=${num(p.x0)}, y0=${num(p.y0)}, z0=${num(p.z0)}, r2=${num(p.r2, 6)}${bc})`);
+      lines.push(`${v}_cone = openmc.${cls}(x0=${num(p.x0)}, y0=${num(p.y0)}, z0=${num(p.z0)}, r2=${num(p.r2, 6)}${bcArg('outer')})`);
       if (p.sheet === 'upper') {
-        lines.push(`${v}_apex = openmc.${pCls}(${pArg})`);
+        lines.push(`${v}_apex = openmc.${pCls}(${pArg}${bcArg('apex')})`);
         lines.push(`${rv} = -${v}_cone & +${v}_apex`);
       } else if (p.sheet === 'lower') {
-        lines.push(`${v}_apex = openmc.${pCls}(${pArg})`);
+        lines.push(`${v}_apex = openmc.${pCls}(${pArg}${bcArg('apex')})`);
         lines.push(`${rv} = -${v}_cone & -${v}_apex`);
       } else {
         lines.push(`${rv} = -${v}_cone`);
       }
     } else if (sh.type === 'quadric') {
-      lines.push(`${v}_quad = openmc.Quadric(a=${num(p.a, 6)}, b=${num(p.b, 6)}, c=${num(p.c, 6)}, d=${num(p.d, 6)}, e=${num(p.e, 6)}, f=${num(p.f, 6)}, g=${num(p.g, 6)}, h=${num(p.h, 6)}, j=${num(p.j, 6)}, k=${num(p.k, 6)}${bc})`);
+      lines.push(`${v}_quad = openmc.Quadric(a=${num(p.a, 6)}, b=${num(p.b, 6)}, c=${num(p.c, 6)}, d=${num(p.d, 6)}, e=${num(p.e, 6)}, f=${num(p.f, 6)}, g=${num(p.g, 6)}, h=${num(p.h, 6)}, j=${num(p.j, 6)}, k=${num(p.k, 6)}${bcArg('outer')})`);
       lines.push(`${rv} = -${v}_quad`);
     } else if (sh.type === 'boolean') {
       const rA = regionVarById.get(p.shapeAId) || 'None';

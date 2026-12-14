@@ -1,4 +1,5 @@
 // Pure-JS analytic 3D CSG evaluator, bounding box calculator, volume calculator, and model validator.
+import { getShapeSurfaceSpecs, getSurfaceBoundary } from './openmcCatalog.js';
 
 export function computeShapeVolume(shape, allShapes = []) {
   const p = shape.params || {};
@@ -406,9 +407,17 @@ export function validateModel(state, overlapCount = 0, overlapPair = null) {
     return issues;
   }
 
-  // Boundary condition check on root shapes
+  // Boundary condition check on root shapes (supports both shape-level & per-surface BCs)
   const rootShapes = shapes.filter(s => !s.universe || s.universe === 'root');
-  const hasBC = rootShapes.some(s => s.boundaryType === 'vacuum' || s.boundaryType === 'reflective');
+  const shapeHasTerminalBC = (s) => {
+    const specs = getShapeSurfaceSpecs(s);
+    if (specs.length === 0) return s.boundaryType === 'vacuum' || s.boundaryType === 'reflective';
+    return specs.some(sp => {
+      const bt = getSurfaceBoundary(s, sp);
+      return bt === 'vacuum' || bt === 'reflective';
+    });
+  };
+  const hasBC = rootShapes.some(shapeHasTerminalBC);
   if (!hasBC) {
     issues.push({
       level: 'err',
@@ -418,11 +427,11 @@ export function validateModel(state, overlapCount = 0, overlapPair = null) {
     });
   } else if (rootShapes.length > 1) {
     const outer = rootShapes[rootShapes.length - 1];
-    const innerBC = rootShapes.slice(0, -1).find(s => s.boundaryType === 'vacuum' || s.boundaryType === 'reflective');
-    if (outer && outer.boundaryType === 'transmission' && innerBC) {
+    const innerBC = rootShapes.slice(0, -1).find(shapeHasTerminalBC);
+    if (outer && !shapeHasTerminalBC(outer) && innerBC) {
       issues.push({
         level: 'warn',
-        text: `Inner "${innerBC.name}" has ${innerBC.boundaryType} while outermost "${outer.name}" is transmission`,
+        text: `Inner "${innerBC.name}" has vacuum/reflective while outermost "${outer.name}" is transmission`,
         tab: 'geometry',
         shapeId: outer.id
       });

@@ -3,6 +3,108 @@
 
 export const DOC_BASE = 'https://docs.openmc.org/en/stable';
 
+export const BOUNDARY_TYPES = ['transmission', 'vacuum', 'reflective', 'periodic', 'white'];
+
+/**
+ * Returns the exact list of OpenMC surfaces generated for a shape, in display order.
+ * Each entry has { key, label, defaultToShapeBC } where defaultToShapeBC=false means
+ * an internal surface (like r_in or cone apex plane) defaults to 'transmission' unless
+ * explicitly overridden in shape.surfaceBoundaries[key].
+ */
+export function getShapeSurfaceSpecs(sh) {
+  const p = sh?.params || {};
+  const ax = (p.axis || 'z').toUpperCase();
+  switch (sh?.type) {
+    case 'cylinder': {
+      const rIn = Math.max(0, Number(p.rIn) || 0);
+      const specs = [];
+      if (rIn > 0) specs.push({ key: 'inner', label: `Inner ${ax}Cylinder (r_in)`, defaultToShapeBC: false });
+      specs.push({ key: 'outer', label: `${rIn > 0 ? 'Outer ' : ''}${ax}Cylinder (r_out)`, defaultToShapeBC: true });
+      specs.push({ key: 'top', label: `Top ${ax}Plane (+L/2)`, defaultToShapeBC: true });
+      specs.push({ key: 'bottom', label: `Bottom ${ax}Plane (-L/2)`, defaultToShapeBC: true });
+      return specs;
+    }
+    case 'cyl_shell':
+      return [
+        { key: 'inner', label: `Inner ${ax}Cylinder (r_in)`, defaultToShapeBC: false },
+        { key: 'outer', label: `Outer ${ax}Cylinder (r_out)`, defaultToShapeBC: true },
+        { key: 'top', label: `Top ${ax}Plane (+L/2)`, defaultToShapeBC: true },
+        { key: 'bottom', label: `Bottom ${ax}Plane (-L/2)`, defaultToShapeBC: true }
+      ];
+    case 'box':
+      return [
+        { key: 'prism', label: 'Side Walls (RectPrism)', defaultToShapeBC: true },
+        { key: 'top', label: 'Top ZPlane (+wz/2)', defaultToShapeBC: true },
+        { key: 'bottom', label: 'Bottom ZPlane (-wz/2)', defaultToShapeBC: true }
+      ];
+    case 'sphere': {
+      const rIn = Math.max(0, Number(p.rIn) || 0);
+      const specs = [];
+      if (rIn > 0) specs.push({ key: 'inner', label: 'Inner Sphere (r_in)', defaultToShapeBC: false });
+      specs.push({ key: 'outer', label: `${rIn > 0 ? 'Outer ' : ''}Sphere (r_out)`, defaultToShapeBC: true });
+      return specs;
+    }
+    case 'sphere_shell':
+      return [
+        { key: 'inner', label: 'Inner Sphere (r_in)', defaultToShapeBC: false },
+        { key: 'outer', label: 'Outer Sphere (r_out)', defaultToShapeBC: true }
+      ];
+    case 'hex_prism':
+      return [
+        { key: 'prism', label: 'Side Walls (HexPrism)', defaultToShapeBC: true },
+        { key: 'top', label: 'Top ZPlane (+L/2)', defaultToShapeBC: true },
+        { key: 'bottom', label: 'Bottom ZPlane (-L/2)', defaultToShapeBC: true }
+      ];
+    case 'cone':
+      return [
+        { key: 'outer', label: 'Cone Wall (ZCone)', defaultToShapeBC: true },
+        { key: 'top', label: 'Top ZPlane (+L/2)', defaultToShapeBC: true },
+        { key: 'bottom', label: 'Bottom ZPlane (-L/2)', defaultToShapeBC: true }
+      ];
+    case 'torus':
+      return [{ key: 'outer', label: `${ax}Torus Surface`, defaultToShapeBC: true }];
+    case 'zplane':
+    case 'xplane':
+    case 'yplane': {
+      const c = sh.type[0].toUpperCase();
+      if (p.mode === 'halfspace') {
+        return [{ key: 'plane', label: `${c}Plane`, defaultToShapeBC: true }];
+      }
+      return [
+        { key: 'lo', label: `Low ${c}Plane (-t/2)`, defaultToShapeBC: true },
+        { key: 'hi', label: `High ${c}Plane (+t/2)`, defaultToShapeBC: true }
+      ];
+    }
+    case 'plane':
+      return [{ key: 'plane', label: 'Plane (Ax+By+Cz=D)', defaultToShapeBC: true }];
+    case 'inf_cylinder': {
+      const rIn = Math.max(0, Number(p.rIn) || 0);
+      const specs = [];
+      if (rIn > 0) specs.push({ key: 'inner', label: `Inner ${ax}Cylinder (r_in)`, defaultToShapeBC: false });
+      specs.push({ key: 'outer', label: `${rIn > 0 ? 'Outer ' : ''}${ax}Cylinder (r_out)`, defaultToShapeBC: true });
+      return specs;
+    }
+    case 'inf_cone': {
+      const specs = [{ key: 'outer', label: `${ax}Cone Surface`, defaultToShapeBC: true }];
+      if (p.sheet === 'upper' || p.sheet === 'lower') {
+        specs.push({ key: 'apex', label: `Apex ${ax}Plane`, defaultToShapeBC: false });
+      }
+      return specs;
+    }
+    case 'quadric':
+      return [{ key: 'outer', label: 'Quadric Surface', defaultToShapeBC: true }];
+    default:
+      return [];
+  }
+}
+
+export function getSurfaceBoundary(sh, spec) {
+  const override = sh?.surfaceBoundaries?.[spec.key];
+  if (override && BOUNDARY_TYPES.includes(override)) return override;
+  if (spec.defaultToShapeBC) return sh?.boundaryType || 'transmission';
+  return 'transmission';
+}
+
 export const SHAPE_MODULES = [
   {
     id: 'cylinder',

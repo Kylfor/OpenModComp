@@ -1446,3 +1446,71 @@ html[data-theme="dark"] .empty-overlay {
     grid-template-rows: 460px;
   }
 }
+
+/* ---------------- Per-Surface Boundary Conditions ---------------- */
+.surface-bc-details {
+  border: 1px solid var(--border-ink);
+  background: var(--bg-subtle);
+  padding: 0;
+}
+.surface-bc-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text);
+  cursor: pointer;
+  user-select: none;
+  list-style: none;
+}
+.surface-bc-summary::-webkit-details-marker { display: none; }
+.surface-bc-summary:hover {
+  background: var(--wash);
+  color: var(--wash-ink);
+}
+.surface-bc-badge {
+  padding: 1px 6px;
+  font-size: 10px;
+  font-weight: 700;
+  background: var(--accent);
+  color: var(--accent-ink);
+  border: 1px solid var(--accent);
+}
+.surface-bc-hint {
+  font-size: 10.5px;
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--text-muted);
+}
+.surface-bc-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px 8px 8px;
+  border-top: 1px solid var(--border);
+  background: var(--bg-pane);
+}
+.surface-bc-row {
+  display: grid;
+  grid-template-columns: 1fr 112px;
+  align-items: center;
+  gap: 8px;
+}
+.surface-bc-row label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-dim);
+  text-transform: none;
+  letter-spacing: 0;
+}
+.surface-bc-row select {
+  padding: 3px 6px;
+  font-size: 11.5px;
+  font-family: var(--font-mono);
+}
