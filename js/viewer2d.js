@@ -10,13 +10,15 @@ function hexToRgba(hex) {
 }
 
 export class Viewer2D {
-  constructor(canvas, hudEl, onOverlapMeasured) {
+  constructor(canvas, hudEl, onOverlapMeasured, onSelectShape) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.hudEl = hudEl;
     this.onOverlapMeasured = onOverlapMeasured;
+    this.onSelectShape = onSelectShape;
     this.state = null;
     this.lastOverlapCount = 0;
+    this.lastOverlapPair = null;
 
     // View transform: world center (cx, cy) in slice plane and scale (pixels per cm)
     this.centerU = 0;
@@ -25,6 +27,7 @@ export class Viewer2D {
     this.userZoomed = false;
 
     this.dragging = false;
+    this.dragMoved = false;
     this.dragStart = { x: 0, y: 0, cu: 0, cv: 0 };
 
     this.#bindEvents();
@@ -48,7 +51,7 @@ export class Viewer2D {
 
     this.canvas.addEventListener('mousedown', e => {
       this.dragging = true;
-      this.userZoomed = true;
+      this.dragMoved = false;
       this.dragStart = { x: e.clientX, y: e.clientY, cu: this.centerU, cv: this.centerV };
     });
 
@@ -56,6 +59,10 @@ export class Viewer2D {
       if (this.dragging) {
         const dx = e.clientX - this.dragStart.x;
         const dy = e.clientY - this.dragStart.y;
+        if (Math.hypot(dx, dy) > 4) {
+          this.dragMoved = true;
+          this.userZoomed = true;
+        }
         this.centerU = this.dragStart.cu - dx / this.pxPerCm;
         this.centerV = this.dragStart.cv + dy / this.pxPerCm;
         if (this.state) this.render(this.state);
@@ -63,6 +70,28 @@ export class Viewer2D {
     });
 
     window.addEventListener('mouseup', () => { this.dragging = false; });
+
+    this.canvas.addEventListener('click', e => {
+      if (!this.state || this.dragMoved || !this.onSelectShape) return;
+      const rect = this.canvas.getBoundingClientRect();
+      const [u, v] = this.screenToWorld(e.clientX - rect.left, e.clientY - rect.top);
+      const [x, y, z] = this.#sliceTo3D(u, v);
+      const res = evaluateSceneAtPoint(this.state, x, y, z);
+      const hitId = res.primary?.id || res.hits?.[0]?.id;
+      if (hitId) this.onSelectShape(hitId);
+    });
+
+    this.canvas.addEventListener('keydown', e => {
+      if (!this.state) return;
+      const panStep = 28 / this.pxPerCm;
+      if (e.key === 'ArrowLeft') { e.preventDefault(); this.userZoomed = true; this.centerU -= panStep; this.render(this.state); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); this.userZoomed = true; this.centerU += panStep; this.render(this.state); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); this.userZoomed = true; this.centerV += panStep; this.render(this.state); }
+      else if (e.key === 'ArrowDown') { e.preventDefault(); this.userZoomed = true; this.centerV -= panStep; this.render(this.state); }
+      else if (e.key === '+' || e.key === '=') { e.preventDefault(); this.userZoomed = true; this.pxPerCm = Math.min(2000, this.pxPerCm * 1.18); this.render(this.state); }
+      else if (e.key === '-') { e.preventDefault(); this.userZoomed = true; this.pxPerCm = Math.max(0.5, this.pxPerCm / 1.18); this.render(this.state); }
+      else if (e.key === '0') { e.preventDefault(); this.fit(); }
+    });
 
     this.canvas.addEventListener('mousemove', e => {
       if (!this.state || this.dragging) return;
@@ -162,6 +191,7 @@ export class Viewer2D {
 
     const hasContent = (state.shapes?.length > 0) || state.lattice?.enabled;
     let overlapCount = 0;
+    let firstOverlapPair = null;
 
     if (hasContent) {
       // Sample CSG on an adaptive offscreen pixel buffer (up to 340px wide for instant 60fps autorun)
@@ -188,6 +218,9 @@ export class Viewer2D {
 
           if (res.overlap) {
             overlapCount++;
+            if (!firstOverlapPair && res.hits?.length >= 2) {
+              firstOverlapPair = { a: res.hits[0], b: res.hits[1] };
+            }
             const stripe = ((px + py) % 6) < 3;
             data[idx] = stripe ? 236 : 120;
             data[idx + 1] = stripe ? 72 : 20;
@@ -225,7 +258,8 @@ export class Viewer2D {
     }
 
     this.lastOverlapCount = overlapCount;
-    if (this.onOverlapMeasured) this.onOverlapMeasured(overlapCount);
+    this.lastOverlapPair = firstOverlapPair;
+    if (this.onOverlapMeasured) this.onOverlapMeasured(overlapCount, firstOverlapPair);
   }
 
   #drawGridAndAxes(ctx, cw, ch, isLight) {
@@ -272,7 +306,7 @@ export class Viewer2D {
     ctx.fillStyle = isLight ? '#18314f' : '#7dd3fc';
     ctx.font = '600 11px "IBM Plex Sans", sans-serif';
     ctx.fillText(uLbl, cw - 52, ch - 12);
-    ctx.fillText(vLbl, 34, 24);
+    ctx.fillText(vLbl, 42, 24);
   }
 
   #drawSourceOverlay(ctx, state) {

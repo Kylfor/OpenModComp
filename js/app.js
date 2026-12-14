@@ -1,5 +1,5 @@
 // Application bootstrapper: wires reactive autorun updates to 2D Viewer, 3D WebGL Viewer,
-// OpenMC Python code generator, validator, toolbar actions, accessibility, and keyboard shortcuts.
+// OpenMC Python code generator, validator, custom dialogs, session restore, and keyboard shortcuts.
 import { store, clone } from './state.js';
 import { PRESETS } from './presets.js';
 import { MATERIAL_LIBRARY, SHAPE_MODULES } from './openmcCatalog.js';
@@ -13,6 +13,7 @@ const sidebarContent = document.getElementById('sidebarContent');
 const canvas2d = document.getElementById('canvas2d');
 const hud2d = document.getElementById('hud2d');
 const empty2dOverlay = document.getElementById('empty2dOverlay');
+const btnRestoreSession = document.getElementById('btnRestoreSession');
 const container3d = document.getElementById('container3d');
 const hud3d = document.getElementById('hud3d');
 const webglFallback = document.getElementById('webglFallback');
@@ -24,14 +25,33 @@ const legendStrip = document.getElementById('legendStrip');
 const renderTimingBadge = document.getElementById('renderTimingBadge');
 const toastEl = document.getElementById('toast');
 const fileMenu = document.getElementById('fileMenu');
+const camMenu = document.getElementById('camMenu');
 
 const sliceSlider = document.getElementById('sliceSlider');
 const sliceNumber = document.getElementById('sliceNumber');
 const chkShowSource2d = document.getElementById('chkShowSource2d');
 const chkClip3d = document.getElementById('chkClip3d');
+const clipControls3d = document.getElementById('clipControls3d');
 const clipAxis3d = document.getElementById('clipAxis3d');
 const clipSlider3d = document.getElementById('clipSlider3d');
 const chkIncludePlots = document.getElementById('chkIncludePlots');
+
+const workbenchEl = document.querySelector('.workbench');
+const btnToggleCodeDrawer = document.getElementById('btnToggleCodeDrawer');
+
+// Custom Native <dialog> Confirmation Modal (F9)
+const confirmDialog = document.getElementById('confirmDialog');
+const confirmDialogTitle = document.getElementById('confirmDialogTitle');
+const confirmDialogMessage = document.getElementById('confirmDialogMessage');
+const confirmDialogIssues = document.getElementById('confirmDialogIssues');
+const btnDialogCancel = document.getElementById('btnDialogCancel');
+const btnDialogConfirm = document.getElementById('btnDialogConfirm');
+
+const VAL_SVG = {
+  ok: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>',
+  warn: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
+  err: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>'
+};
 
 const scrollByTab = {};
 let toastTimer = null;
@@ -58,13 +78,85 @@ function showToast(msg, opts = {}) {
   toastTimer = setTimeout(() => toastEl.classList.remove('show'), opts.duration || (opts.undo ? 4500 : 2800));
 }
 
+function focusShapeInInspector(shapeId) {
+  store.updateUI({ activeTab: 'geometry', selectedShapeId: shapeId });
+  setTimeout(() => {
+    const card = sidebarContent.querySelector(`[data-shape-card="${shapeId}"]`);
+    if (card) card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }, 50);
+}
+
+function focusValidationIssue(issue) {
+  if (issue.shapeId) {
+    focusShapeInInspector(issue.shapeId);
+  } else if (issue.tab) {
+    store.updateUI({ activeTab: issue.tab });
+  } else {
+    store.updateUI({ activeTab: 'geometry' });
+  }
+}
+
+function showConfirmDialog({ title, message, confirmLabel = 'Continue', issues = [] }) {
+  return new Promise(resolve => {
+    if (!confirmDialog || typeof confirmDialog.showModal !== 'function') {
+      resolve(window.confirm(`${title}\n\n${message}`));
+      return;
+    }
+    confirmDialogTitle.textContent = title;
+    confirmDialogMessage.textContent = message;
+    confirmDialogIssues.innerHTML = '';
+
+    if (issues.length > 0) {
+      confirmDialogIssues.hidden = false;
+      for (const issue of issues) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'dialog-issue-btn';
+        b.textContent = `${issue.text} (Jump to fix)`;
+        b.addEventListener('click', () => {
+          confirmDialog.close('cancel');
+          focusValidationIssue(issue);
+        });
+        confirmDialogIssues.appendChild(b);
+      }
+    } else {
+      confirmDialogIssues.hidden = true;
+    }
+
+    btnDialogConfirm.textContent = confirmLabel;
+
+    const cleanup = result => {
+      btnDialogConfirm.removeEventListener('click', onConfirm);
+      btnDialogCancel.removeEventListener('click', onCancel);
+      confirmDialog.removeEventListener('close', onClose);
+      resolve(result);
+    };
+    const onConfirm = () => { confirmDialog.close('confirm'); };
+    const onCancel = () => { confirmDialog.close('cancel'); };
+    const onClose = () => { cleanup(confirmDialog.returnValue === 'confirm'); };
+
+    btnDialogConfirm.addEventListener('click', onConfirm);
+    btnDialogCancel.addEventListener('click', onCancel);
+    confirmDialog.addEventListener('close', onClose);
+    confirmDialog.showModal();
+  });
+}
+
 let currentOverlapCount = 0;
-const viewer2d = new Viewer2D(canvas2d, hud2d, count => {
-  currentOverlapCount = count;
-});
+let currentOverlapPair = null;
+
+const viewer2d = new Viewer2D(
+  canvas2d,
+  hud2d,
+  (count, pair) => {
+    currentOverlapCount = count;
+    currentOverlapPair = pair || null;
+  },
+  shapeId => focusShapeInInspector(shapeId)
+);
 
 const viewer3d = new Viewer3D(container3d, hud3d, webglFallback, shapeId => {
-  store.updateUI({ activeTab: 'geometry', selectedShapeId: shapeId });
+  focusShapeInInspector(shapeId);
 });
 
 let latestPythonCode = '';
@@ -78,20 +170,23 @@ function updateCountsAndButtons(state) {
 
   const hasContent = state.shapes.length > 0 || state.lattice?.enabled;
   empty2dOverlay.hidden = hasContent;
+  if (btnRestoreSession) {
+    btnRestoreSession.hidden = hasContent || !store.hasSavedSession();
+  }
 
   const axis = state.view?.plane2d || 'xy';
   const slicePos = Number(state.view?.slicePos) || 0;
   const perpAxis = axis === 'xy' ? 'z' : axis === 'xz' ? 'y' : 'x';
-  document.getElementById('sliceAxisLabel').textContent = `${perpAxis}:`;
+  document.getElementById('sliceAxisLabel').textContent = perpAxis;
   meta2d.textContent = `${axis.toUpperCase()} @ ${perpAxis} = ${slicePos.toFixed(2)} cm`;
 
-  // Sync all 2D/3D/Code controls with state (fixes F3)
   if (document.activeElement !== sliceSlider) sliceSlider.value = slicePos;
   if (document.activeElement !== sliceNumber) sliceNumber.value = slicePos;
   chkShowSource2d.checked = state.view?.showSource2d !== false;
 
   const clipOn = !!state.view?.clipEnabled;
   chkClip3d.checked = clipOn;
+  if (clipControls3d) clipControls3d.hidden = !clipOn;
   clipAxis3d.disabled = !clipOn;
   clipSlider3d.disabled = !clipOn;
   clipAxis3d.value = state.view?.clipAxis || 'z';
@@ -105,7 +200,6 @@ function updateCountsAndButtons(state) {
     b.classList.toggle('active', b.dataset.mode === (state.view?.mode3d || 'solid'))
   );
 
-  // Sync sidebar tabs & ARIA tabpanel link (fixes F5)
   const activeTab = state.ui?.activeTab || 'geometry';
   sidebarContent.setAttribute('aria-labelledby', `tab-${activeTab}`);
   document.querySelectorAll('.tab-btn').forEach(b => {
@@ -116,27 +210,20 @@ function updateCountsAndButtons(state) {
 }
 
 function updateLegendAndValidation(state) {
-  const issues = validateModel(state, currentOverlapCount);
+  const issues = validateModel(state, currentOverlapCount, currentOverlapPair);
   validatorBar.innerHTML = '';
   for (const i of issues) {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = `val-pill val-${i.level}`;
-    btn.textContent = `${i.level === 'ok' ? '✓' : i.level === 'warn' ? '⚠' : '✕'} ${i.text}`;
-    btn.addEventListener('click', () => {
-      if (/fissile|inactive|eigenvalue|fixed source/i.test(i.text)) {
-        store.updateUI({ activeTab: 'settings' });
-      } else if (/material|void/i.test(i.text)) {
-        store.updateUI({ activeTab: 'materials' });
-      } else {
-        store.updateUI({ activeTab: 'geometry' });
-      }
-    });
+    btn.className = `val-item val-${i.level}`;
+    btn.innerHTML = `${VAL_SVG[i.level] || ''}<span></span>`;
+    btn.querySelector('span').textContent = i.text;
+    btn.addEventListener('click', () => focusValidationIssue(i));
     validatorBar.appendChild(btn);
   }
 
   legendStrip.innerHTML = (state.materials || []).map(m => `
-    <span class="legend-chip">
+    <span class="legend-item">
       <span class="swatch" style="background:${m.hex};width:10px;height:10px;"></span>
       <span>${m.name}</span>
     </span>
@@ -156,7 +243,6 @@ function runAutorunPipeline(state, meta) {
   }
 
   updateCountsAndButtons(state);
-
   viewer2d.render(state);
   viewer3d.render(state);
 
@@ -164,8 +250,6 @@ function runAutorunPipeline(state, meta) {
   latestPythonCode = code;
   codeHighlight.innerHTML = highlightPython(code);
   metaCode.textContent = `${lineCount} lines`;
-  const drawerLinesBadge = document.getElementById('drawerLinesBadge');
-  if (drawerLinesBadge) drawerLinesBadge.textContent = `${lineCount} lines`;
 
   updateLegendAndValidation(state);
 
@@ -206,22 +290,33 @@ function hasUnsavedWork() {
   return s.shapes.length > 0 || s.materials.length > 0 || s.lattice?.enabled;
 }
 
-document.getElementById('presetSelect').addEventListener('change', e => {
+document.getElementById('presetSelect').addEventListener('change', async e => {
   const key = e.target.value;
+  e.target.value = '';
   if (!key || !PRESETS[key]) return;
-  if (hasUnsavedWork() && !window.confirm(`Replace current model with "${PRESETS[key].label}"? (You can still Undo with Ctrl+Z.)`)) {
-    e.target.value = '';
-    return;
+  if (hasUnsavedWork()) {
+    const ok = await showConfirmDialog({
+      title: `Load "${PRESETS[key].label}"?`,
+      message: 'This replaces your current model. You can still revert immediately with Ctrl+Z.',
+      confirmLabel: 'Load Preset'
+    });
+    if (!ok) return;
   }
   viewer2d.userZoomed = false;
   viewer3d.hasAutoFitted = false;
   store.loadProject(PRESETS[key].build(), 'preset');
   showToast(`Loaded preset: ${PRESETS[key].label}`, { undo: true });
-  e.target.value = '';
 });
 
-document.getElementById('btnBlank').addEventListener('click', () => {
-  if (hasUnsavedWork() && !window.confirm('Clear workspace to a Blank Canvas? (You can still Undo with Ctrl+Z.)')) return;
+document.getElementById('btnBlank').addEventListener('click', async () => {
+  if (hasUnsavedWork()) {
+    const ok = await showConfirmDialog({
+      title: 'Reset to Blank Canvas?',
+      message: 'This clears all shapes, materials, lattices, and tallies. You can still Undo with Ctrl+Z.',
+      confirmLabel: 'Reset Workspace'
+    });
+    if (!ok) return;
+  }
   viewer2d.userZoomed = false;
   viewer3d.hasAutoFitted = false;
   store.resetBlank();
@@ -250,14 +345,59 @@ document.getElementById('btnQuickLoadPin').addEventListener('click', () => {
   showToast('Loaded PWR Fuel Pin Cell');
 });
 
+if (btnRestoreSession) {
+  btnRestoreSession.addEventListener('click', () => {
+    viewer2d.userZoomed = false;
+    viewer3d.hasAutoFitted = false;
+    if (store.restoreSavedSession()) {
+      showToast('Restored previous session');
+    }
+  });
+}
+
 document.getElementById('btnUndo').addEventListener('click', () => store.undo());
 document.getElementById('btnRedo').addEventListener('click', () => store.redo());
 
-// Allow Ctrl+Z/Ctrl+Y on checkboxes & sliders; only skip on text-entry controls (fixes F7)
+// Docked Collapsible model.py Drawer
+function setCodeDrawer(open) {
+  if (!workbenchEl) return;
+  workbenchEl.setAttribute('data-drawer', open ? 'open' : 'closed');
+  if (btnToggleCodeDrawer) btnToggleCodeDrawer.setAttribute('aria-expanded', String(open));
+  setTimeout(() => viewer2d.render(store.getState()), 50);
+}
+
+function toggleCodeDrawer() {
+  if (workbenchEl?.getAttribute('data-layout') === 'code') {
+    document.getElementById('layoutVisual')?.click();
+    return;
+  }
+  const isOpen = workbenchEl?.getAttribute('data-drawer') === 'open';
+  setCodeDrawer(!isOpen);
+}
+
+if (btnToggleCodeDrawer) {
+  btnToggleCodeDrawer.addEventListener('click', toggleCodeDrawer);
+}
+
+// Global Keyboard Shortcuts (F11)
 window.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    if (fileMenu?.open) { fileMenu.open = false; return; }
+    if (camMenu?.open) { camMenu.open = false; return; }
+    if (workbenchEl?.getAttribute('data-drawer') === 'open') {
+      setCodeDrawer(false);
+      return;
+    }
+  }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+    e.preventDefault();
+    downloadCode();
+    return;
+  }
   const el = document.activeElement;
   const isTextEntry = el && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && ['text', 'number', 'search', 'email', 'url'].includes(el.type)));
   if (isTextEntry) return;
+
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
     e.preventDefault();
     store.undo();
@@ -270,43 +410,12 @@ window.addEventListener('keydown', e => {
   }
 });
 
-// Collapsible Live model.py Drawer
-const workbenchEl = document.querySelector('.workbench');
-const btnToggleCodeDrawer = document.getElementById('btnToggleCodeDrawer');
-const btnCloseCodeDrawer = document.getElementById('btnCloseCodeDrawer');
-
-function setCodeDrawer(open) {
-  if (!workbenchEl) return;
-  workbenchEl.setAttribute('data-drawer', open ? 'open' : 'closed');
-  if (btnToggleCodeDrawer) btnToggleCodeDrawer.setAttribute('aria-expanded', String(open));
-  setTimeout(() => viewer2d.render(store.getState()), 50);
-}
-
-function toggleCodeDrawer() {
-  const isOpen = workbenchEl?.getAttribute('data-drawer') === 'open';
-  setCodeDrawer(!isOpen);
-}
-
-if (btnToggleCodeDrawer) {
-  btnToggleCodeDrawer.addEventListener('click', () => setCodeDrawer(true));
-}
-if (btnCloseCodeDrawer) {
-  btnCloseCodeDrawer.addEventListener('click', () => {
-    const curLayout = workbenchEl?.getAttribute('data-layout');
-    if (curLayout === 'split' || curLayout === 'code') {
-      document.getElementById('layoutVisual')?.click();
-    }
-    setCodeDrawer(false);
-  });
-}
-
-// Layout Switcher
+// Layout Switcher (4 Mutually Exclusive Modes)
 document.querySelectorAll('.seg-btn[data-layout]').forEach(btn => {
   btn.addEventListener('click', () => {
     document.querySelectorAll('.seg-btn[data-layout]').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
     workbenchEl.setAttribute('data-layout', btn.dataset.layout);
-    if (btn.dataset.layout === 'visual') setCodeDrawer(false);
     setTimeout(() => viewer2d.render(store.getState()), 50);
   });
 });
@@ -339,28 +448,34 @@ document.getElementById('btnExportPng2d').addEventListener('click', () => {
 document.querySelectorAll('#mode3dSelector .mini-btn').forEach(btn =>
   btn.addEventListener('click', () => store.updateView({ mode3d: btn.dataset.mode }))
 );
-document.querySelectorAll('#cam3dPresets .mini-btn').forEach(btn =>
-  btn.addEventListener('click', () => viewer3d.setCameraPreset(btn.dataset.cam))
+document.querySelectorAll('#cam3dPresets [data-cam]').forEach(btn =>
+  btn.addEventListener('click', () => {
+    viewer3d.setCameraPreset(btn.dataset.cam);
+    if (camMenu) camMenu.open = false;
+  })
 );
 
 chkClip3d.addEventListener('change', () => store.updateView({ clipEnabled: chkClip3d.checked }));
 clipAxis3d.addEventListener('change', () => store.updateView({ clipAxis: clipAxis3d.value }));
 clipSlider3d.addEventListener('input', () => store.updateView({ clipPos: parseFloat(clipSlider3d.value) || 0 }));
 
-// Code & JSON Actions (with export safety check for F10)
+// Code & JSON Actions (with styled dialog validation guard)
 chkIncludePlots.addEventListener('change', e => store.updateSettings({ includePlots: e.target.checked }));
 
-function confirmExportIfErrors(actionLabel) {
-  const errs = validateModel(store.getState(), currentOverlapCount).filter(i => i.level === 'err');
+async function confirmExportIfErrors(actionLabel) {
+  const errs = validateModel(store.getState(), currentOverlapCount, currentOverlapPair).filter(i => i.level === 'err');
   if (errs.length === 0) return true;
-  return window.confirm(
-    `Your model currently has ${errs.length} validation error(s):\n• ${errs.map(e => e.text).join('\n• ')}\n\n${actionLabel} anyway?`
-  );
+  return showConfirmDialog({
+    title: `${errs.length} validation error(s) found`,
+    message: 'Click an error below to jump straight to the problem, or export anyway.',
+    confirmLabel: `${actionLabel} Anyway`,
+    issues: errs
+  });
 }
 
-function copyCode() {
+async function copyCode() {
   if (fileMenu) fileMenu.open = false;
-  if (!confirmExportIfErrors('Copy model.py')) return;
+  if (!(await confirmExportIfErrors('Copy model.py'))) return;
   navigator.clipboard.writeText(latestPythonCode).then(
     () => showToast('Copied model.py to clipboard'),
     () => showToast('Clipboard permission denied')
@@ -369,8 +484,8 @@ function copyCode() {
 document.getElementById('btnCopyCode').addEventListener('click', copyCode);
 document.getElementById('btnCopyCodeMini').addEventListener('click', copyCode);
 
-document.getElementById('btnDownloadCode').addEventListener('click', () => {
-  if (!confirmExportIfErrors('Download model.py')) return;
+async function downloadCode() {
+  if (!(await confirmExportIfErrors('Download'))) return;
   const blob = new Blob([latestPythonCode], { type: 'text/x-python' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -378,7 +493,8 @@ document.getElementById('btnDownloadCode').addEventListener('click', () => {
   a.click();
   URL.revokeObjectURL(a.href);
   showToast('Downloaded model.py');
-});
+}
+document.getElementById('btnDownloadCode').addEventListener('click', downloadCode);
 
 document.getElementById('btnExportJson').addEventListener('click', () => {
   if (fileMenu) fileMenu.open = false;
@@ -418,9 +534,10 @@ jsonFileInput.addEventListener('change', e => {
   e.target.value = '';
 });
 
-// Close File dropdown on outside click
+// Close Dropdown Menus on Outside Click
 document.addEventListener('click', e => {
   if (fileMenu?.open && !fileMenu.contains(e.target)) fileMenu.open = false;
+  if (camMenu?.open && !camMenu.contains(e.target)) camMenu.open = false;
 });
 
 // Theme Toggle

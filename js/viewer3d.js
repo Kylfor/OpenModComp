@@ -35,7 +35,7 @@ export class Viewer3D {
       this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       this.renderer.setSize(w, h);
       this.renderer.localClippingEnabled = true;
-      this.container.insertBefore(this.renderer.domElement, this.hudEl);
+      this.container.prepend(this.renderer.domElement);
 
       const isLight = document.documentElement.getAttribute('data-theme') !== 'dark';
       this.scene = new THREE.Scene();

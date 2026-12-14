@@ -35,12 +35,38 @@ class StateStore {
     this.listeners = new Set();
     this.undoStack = [];
     this.redoStack = [];
+    this.savedSession = this.#peekSavedSession();
     this.state = this.#loadInitial();
   }
 
+  #peekSavedSession() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (parsed && ((parsed.shapes?.length > 0) || parsed.lattice?.enabled)) {
+        return parsed;
+      }
+    } catch (_) {
+      // Ignore malformed storage
+    }
+    return null;
+  }
+
+  hasSavedSession() {
+    return !!this.savedSession;
+  }
+
+  restoreSavedSession() {
+    if (!this.savedSession) return false;
+    const restored = clone(this.savedSession);
+    this.savedSession = null;
+    this.loadProject(restored, 'restore');
+    return true;
+  }
+
   #loadInitial() {
-    // Always start clean on a blank canvas unless user explicitly has a saved session?
-    // Per user preference: blank canvas default on startup.
+    // Boot into a clean blank canvas while preserving savedSession for one-click recovery.
     return createBlankProject();
   }
 

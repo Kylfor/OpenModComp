@@ -19,61 +19,70 @@
 </head>
 <body>
   <div id="app" class="app-shell">
-    <!-- Dark Architectural Command Bar -->
+    <!-- Dark Architectural Command Header -->
     <header class="topbar">
       <div class="topbar-left">
         <div class="brand">
-          <div class="brand-mark" aria-hidden="true">MC</div>
-          <div>
-            <div class="brand-title">OpenModComp</div>
-            <div class="brand-sub">OpenMC Drafting Studio</div>
+          <div class="brand-mark" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="8.5"></circle>
+              <circle cx="12" cy="12" r="3"></circle>
+              <line x1="12" y1="2" x2="12" y2="6"></line>
+              <line x1="12" y1="18" x2="12" y2="22"></line>
+              <line x1="2" y1="12" x2="6" y2="12"></line>
+              <line x1="18" y1="12" x2="22" y2="12"></line>
+            </svg>
           </div>
+          <span class="brand-title">OpenModComp</span>
         </div>
 
-        <div class="divider-v"></div>
+        <div class="divider-v" aria-hidden="true"></div>
 
         <label class="preset-picker">
-          <span class="field-mini-label">Preset</span>
+          <span class="sr-only">Load textbook preset</span>
           <select id="presetSelect" aria-label="Load textbook preset">
-            <option value="">Load Preset…</option>
-            <option value="blank">Blank Canvas (Empty Workspace)</option>
-            <option value="pwr_pin">PWR Fuel Pin Cell (Eigenvalue)</option>
-            <option value="lattice_3x3">3×3 Fuel Assembly Lattice (Water Tank)</option>
-            <option value="godiva_sphere">Godiva Bare HEU Sphere (Criticality)</option>
+            <option value="">Presets…</option>
+            <option value="blank">Blank Canvas</option>
+            <option value="pwr_pin">PWR Fuel Pin Cell</option>
+            <option value="lattice_3x3">3×3 Fuel Assembly Lattice</option>
+            <option value="godiva_sphere">Godiva Bare HEU Sphere</option>
             <option value="fixed_source_shield">Fixed-Source Shielded Capsule</option>
           </select>
         </label>
 
-        <button id="btnBlank" class="btn btn-top-ghost" title="Reset to blank canvas">New Blank</button>
+        <button id="btnBlank" class="btn btn-top-ghost" title="Reset workspace to blank canvas">New</button>
       </div>
 
       <div class="topbar-center">
-        <div class="autorun-pill" id="autorunStatus" title="Geometry and code automatically update on every edit">
-          <span class="status-dot" aria-hidden="true"></span>
-          <span>Autorun</span>
-          <span class="mono-badge" id="renderTimingBadge">0 ms</span>
-        </div>
-
         <div class="segmented" role="group" aria-label="Workspace layout">
           <button class="seg-btn active" data-layout="visual" id="layoutVisual">2D + 3D</button>
           <button class="seg-btn" data-layout="2d" id="layout2d">2D</button>
           <button class="seg-btn" data-layout="3d" id="layout3d">3D</button>
-          <button class="seg-btn" data-layout="split" id="layoutSplit">+ Code</button>
           <button class="seg-btn" data-layout="code" id="layoutCode">Python</button>
+        </div>
+
+        <div class="autorun-readout" id="autorunStatus" title="Geometry and code automatically update on every edit">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span>Live</span>
+          <span class="mono-num" id="renderTimingBadge">0 ms</span>
         </div>
       </div>
 
       <div class="topbar-right">
         <button id="btnUndo" class="btn btn-icon" aria-label="Undo (Ctrl+Z)" title="Undo (Ctrl+Z)" disabled>
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
         </button>
         <button id="btnRedo" class="btn btn-icon" aria-label="Redo (Ctrl+Y)" title="Redo (Ctrl+Y)" disabled>
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 14l5-5-5-5"/><path d="M4 20v-7a4 4 0 0 1 4-4h12"/></svg>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 14l5-5-5-5"/><path d="M4 20v-7a4 4 0 0 1 4-4h12"/></svg>
         </button>
-        <div class="divider-v"></div>
+
+        <div class="divider-v" aria-hidden="true"></div>
 
         <details class="menu-dropdown" id="fileMenu">
-          <summary class="btn btn-top-ghost">File ▾</summary>
+          <summary class="btn btn-top-ghost">
+            <span>File</span>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+          </summary>
           <div class="menu-popover" role="menu">
             <button id="btnCopyCode" class="menu-item" role="menuitem">Copy model.py</button>
             <button id="btnExportJson" class="menu-item" role="menuitem">Save Project (.json)</button>
@@ -82,44 +91,44 @@
         </details>
         <input type="file" id="jsonFileInput" accept=".json" hidden />
 
-        <button id="btnDownloadCode" class="btn btn-primary" title="Download generated OpenMC model.py">Download .py</button>
-        <button id="btnTheme" class="btn btn-icon" aria-label="Toggle daylight and dark drafting theme" title="Toggle daylight/dark theme">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18a9 9 0 0 0 0-18z" fill="currentColor"/></svg>
+        <button id="btnDownloadCode" class="btn btn-primary" title="Download generated OpenMC model.py (Ctrl+S)">Download .py</button>
+        <button id="btnTheme" class="btn btn-icon" aria-label="Toggle daylight and dark theme" title="Toggle daylight / dark theme">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18a9 9 0 0 0 0-18z" fill="currentColor"/></svg>
         </button>
       </div>
     </header>
 
-    <!-- Main Workbench (Visualizers First) -->
+    <!-- Main Studio Workbench -->
     <main class="workbench" data-layout="visual" data-drawer="closed">
-      <!-- Left Cobalt Rail + Parchment Inspector -->
+      <!-- Deep Cobalt Rail + Inspector Pane -->
       <aside class="sidebar">
         <nav class="tab-rail" role="tablist" aria-label="OpenMC Builder Modules" aria-orientation="vertical">
-          <button id="tab-geometry" class="tab-btn active" data-tab="geometry" role="tab" aria-selected="true" aria-controls="sidebarContent">
-            <svg class="tab-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><polygon points="12 2 21 7 21 17 12 22 3 17 3 7 12 2"/></svg>
-            <span>Geo</span>
+          <button id="tab-geometry" class="tab-btn active" data-tab="geometry" role="tab" aria-selected="true" aria-controls="sidebarContent" title="Modular CSG Geometry">
+            <svg class="tab-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 21 7 21 17 12 22 3 17 3 7 12 2"/></svg>
+            <span class="tab-label">Geo</span>
             <span class="tab-count" id="countShapes">0</span>
           </button>
-          <button id="tab-materials" class="tab-btn" data-tab="materials" role="tab" aria-selected="false" aria-controls="sidebarContent">
-            <svg class="tab-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
-            <span>Mat</span>
+          <button id="tab-materials" class="tab-btn" data-tab="materials" role="tab" aria-selected="false" aria-controls="sidebarContent" title="Materials & Hex Colors">
+            <svg class="tab-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
+            <span class="tab-label">Mat</span>
             <span class="tab-count" id="countMaterials">0</span>
           </button>
-          <button id="tab-lattices" class="tab-btn" data-tab="lattices" role="tab" aria-selected="false" aria-controls="sidebarContent">
-            <svg class="tab-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
-            <span>Grid</span>
+          <button id="tab-lattices" class="tab-btn" data-tab="lattices" role="tab" aria-selected="false" aria-controls="sidebarContent" title="2D Rectangular Lattice Builder">
+            <svg class="tab-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+            <span class="tab-label">Grid</span>
           </button>
-          <button id="tab-settings" class="tab-btn" data-tab="settings" role="tab" aria-selected="false" aria-controls="sidebarContent">
-            <svg class="tab-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-            <span>Src</span>
+          <button id="tab-settings" class="tab-btn" data-tab="settings" role="tab" aria-selected="false" aria-controls="sidebarContent" title="Simulation Settings & Source">
+            <svg class="tab-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            <span class="tab-label">Sim</span>
           </button>
-          <button id="tab-tallies" class="tab-btn" data-tab="tallies" role="tab" aria-selected="false" aria-controls="sidebarContent">
-            <svg class="tab-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
-            <span>Tally</span>
+          <button id="tab-tallies" class="tab-btn" data-tab="tallies" role="tab" aria-selected="false" aria-controls="sidebarContent" title="Tallies & Mesh Filters">
+            <svg class="tab-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+            <span class="tab-label">Tally</span>
             <span class="tab-count" id="countTallies">0</span>
           </button>
-          <button id="tab-reference" class="tab-btn" data-tab="reference" role="tab" aria-selected="false" aria-controls="sidebarContent">
-            <svg class="tab-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
-            <span>Docs</span>
+          <button id="tab-reference" class="tab-btn" data-tab="reference" role="tab" aria-selected="false" aria-controls="sidebarContent" title="OpenMC Documentation & Shortcuts">
+            <svg class="tab-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+            <span class="tab-label">Docs</span>
           </button>
         </nav>
 
@@ -128,25 +137,24 @@
         </section>
       </aside>
 
-      <!-- Warm Vellum Drafting Stage + Collapsible Live Python Drawer -->
+      <!-- Architectural Hairline Drafting Stage + Docked Code Drawer -->
       <section class="workspace-area">
         <div class="viewports-grid" id="viewportsGrid">
-          <!-- 2D CSG Cross-Section Plate -->
-          <div class="panel viewport-panel plate-2d" id="panel2d">
-            <div class="panel-header">
-              <div class="panel-title">
-                <span class="plate-badge badge-sky">2D</span>
-                <span>CSG Cross-Section</span>
-                <span class="panel-meta" id="meta2d">XY @ z = 0.00 cm</span>
+          <!-- 2D CSG Cross-Section Pane -->
+          <section class="pane pane-2d" id="panel2d" aria-label="2D CSG Cross-Section Viewport">
+            <div class="pane-header">
+              <div class="pane-title">
+                <span>2D Slice</span>
+                <span class="sr-only" id="meta2d">XY @ z = 0.00 cm</span>
               </div>
-              <div class="panel-controls">
+              <div class="pane-controls">
                 <div class="mini-seg" id="planeSelector" role="group" aria-label="2D slice plane">
                   <button class="mini-btn active" data-plane="xy">XY</button>
                   <button class="mini-btn" data-plane="xz">XZ</button>
                   <button class="mini-btn" data-plane="yz">YZ</button>
                 </div>
                 <label class="slice-control" title="Slice offset along perpendicular axis (cm)">
-                  <span id="sliceAxisLabel">z:</span>
+                  <span id="sliceAxisLabel">z</span>
                   <input type="range" id="sliceSlider" min="-50" max="50" step="0.25" value="0" aria-label="2D slice offset slider" />
                   <input type="number" id="sliceNumber" step="0.25" value="0" aria-label="2D slice offset in cm" />
                   <span>cm</span>
@@ -160,91 +168,93 @@
               </div>
             </div>
             <div class="canvas-wrap" id="canvas2dWrap">
-              <canvas id="canvas2d"></canvas>
+              <canvas id="canvas2d" tabindex="0" role="img" aria-label="2D OpenMC CSG cross-section canvas. Use arrow keys to pan, plus or minus to zoom, click a region to select its shape."></canvas>
               <div class="empty-overlay" id="empty2dOverlay">
-                <div class="empty-card">
-                  <span class="empty-eyebrow">Blank OpenMC Canvas</span>
-                  <h3>Start Drafting Your Geometry</h3>
-                  <p>Pick any pastel <strong>Shape Module</strong> or <strong>Material</strong> in the left inspector, or load a textbook preset above. Both 2D &amp; 3D plates update automatically.</p>
+                <div class="empty-prompt">
+                  <h3>Start drafting your OpenMC geometry</h3>
+                  <p>Choose a CSG primitive on the left or open a textbook preset. Both 2D slices and 3D WebGL meshes update automatically.</p>
                   <div class="empty-actions">
-                    <button class="btn btn-primary" id="btnQuickCylinder">+ Add Cylinder</button>
-                    <button class="btn btn-secondary" id="btnQuickLoadPin">Load PWR Pin Preset</button>
+                    <button class="btn btn-primary" id="btnQuickCylinder">Add Cylinder</button>
+                    <button class="btn btn-secondary" id="btnQuickLoadPin">Load PWR Pin</button>
+                    <button class="btn btn-restore" id="btnRestoreSession" hidden>Restore Previous Session</button>
                   </div>
                 </div>
               </div>
-              <div class="hud-readout" id="hud2d">Hover canvas to inspect coordinates &amp; cell</div>
             </div>
-          </div>
+            <div class="pane-footer" id="hud2d">Hover canvas to inspect coordinates · Click region to select</div>
+          </section>
 
-          <!-- 3D WebGL Geometry Plate -->
-          <div class="panel viewport-panel plate-3d" id="panel3d">
-            <div class="panel-header">
-              <div class="panel-title">
-                <span class="plate-badge badge-lavender">3D</span>
-                <span>WebGL Geometry</span>
-                <span class="panel-meta" id="meta3d">Z-Up</span>
+          <!-- 3D WebGL Geometry Pane -->
+          <section class="pane pane-3d" id="panel3d" aria-label="3D WebGL Geometry Viewport">
+            <div class="pane-header">
+              <div class="pane-title">
+                <span>3D Geometry</span>
+                <span class="pane-meta" id="meta3d">Z-Up</span>
               </div>
-              <div class="panel-controls">
+              <div class="pane-controls">
                 <div class="mini-seg" id="mode3dSelector" role="group" aria-label="3D render mode">
                   <button class="mini-btn active" data-mode="solid">Solid</button>
                   <button class="mini-btn" data-mode="xray">X-Ray</button>
                   <button class="mini-btn" data-mode="wire">Wire</button>
                 </div>
-                <div class="mini-seg" id="cam3dPresets" role="group" aria-label="3D camera presets">
-                  <button class="mini-btn" data-cam="iso">Iso</button>
-                  <button class="mini-btn" data-cam="top">Top</button>
-                  <button class="mini-btn" data-cam="front">Front</button>
-                  <button class="mini-btn" data-cam="fit">Fit</button>
-                </div>
+
+                <details class="menu-dropdown cam-menu" id="camMenu">
+                  <summary class="btn btn-mini">
+                    <span>Camera</span>
+                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+                  </summary>
+                  <div class="menu-popover menu-popover-sm" id="cam3dPresets" role="menu">
+                    <button class="menu-item" data-cam="iso" role="menuitem">Isometric</button>
+                    <button class="menu-item" data-cam="top" role="menuitem">Top (+Z)</button>
+                    <button class="menu-item" data-cam="front" role="menuitem">Front (-Y)</button>
+                    <button class="menu-item" data-cam="fit" role="menuitem">Fit Bounds</button>
+                  </div>
+                </details>
+
                 <label class="chk-inline" title="Enable interactive cutaway slice plane in 3D">
                   <input type="checkbox" id="chkClip3d" />
                   <span>Cut</span>
                 </label>
-                <select id="clipAxis3d" class="mini-select" aria-label="3D clipping axis" disabled>
-                  <option value="z">Z</option>
-                  <option value="y">Y</option>
-                  <option value="x">X</option>
-                </select>
-                <input type="range" id="clipSlider3d" min="-50" max="50" step="0.25" value="0" disabled aria-label="3D cutaway plane position" />
+                <div class="clip-controls" id="clipControls3d" hidden>
+                  <select id="clipAxis3d" class="mini-select" aria-label="3D clipping axis" disabled>
+                    <option value="z">Z</option>
+                    <option value="y">Y</option>
+                    <option value="x">X</option>
+                  </select>
+                  <input type="range" id="clipSlider3d" min="-50" max="50" step="0.25" value="0" disabled aria-label="3D cutaway plane position" />
+                </div>
               </div>
             </div>
-            <div class="canvas-wrap" id="container3d">
-              <div class="hud-readout" id="hud3d">Orbit: Drag • Zoom: Scroll • Inspect: Click</div>
+            <div class="canvas-wrap" id="container3d" role="img" aria-label="3D OpenMC WebGL geometry viewport. Drag to orbit, scroll to zoom, click any mesh to select its shape.">
               <div class="webgl-fallback" id="webglFallback" hidden>
-                <strong>3D Renderer Unavailable:</strong> Three.js could not be loaded (check network connection or WebGL support). The 2D CSG cross-section and Python generator remain fully functional.
+                <strong>3D Renderer Unavailable:</strong> Three.js could not initialize (check network or WebGL support). The 2D CSG cross-section and Python generator remain active.
               </div>
             </div>
-          </div>
+            <div class="pane-footer" id="hud3d">Drag: Orbit · Scroll: Zoom · Right-Drag: Pan · Click: Inspect</div>
+          </section>
 
-          <!-- Collapsible Live OpenMC Python Drawer / Panel -->
-          <div class="panel code-panel" id="panelCode">
-            <div class="panel-header">
-              <div class="panel-title">
-                <span class="plate-badge badge-mint">PY</span>
-                <span>OpenMC Python (<code class="inline-code">model.py</code>)</span>
-                <span class="panel-meta" id="metaCode">0 lines</span>
-              </div>
-              <div class="panel-controls">
+          <!-- Docked Collapsible OpenMC Python Script Drawer -->
+          <section class="pane code-pane" id="panelCode" aria-label="Live OpenMC Python Script">
+            <div class="pane-header code-drawer-bar">
+              <button type="button" class="drawer-toggle-btn" id="btnToggleCodeDrawer" aria-expanded="false" aria-controls="codeOutput" title="Toggle live model.py drawer (Ctrl+`)">
+                <svg class="drawer-chevron-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="18 15 12 9 6 15"/></svg>
+                <span class="code-title">model.py</span>
+                <span class="pane-meta" id="metaCode">0 lines</span>
+                <span class="shortcut-hint">Ctrl+`</span>
+              </button>
+              <div class="pane-controls">
                 <label class="chk-inline" title="Include openmc.Plots block using exact Material hex colors">
                   <input type="checkbox" id="chkIncludePlots" checked />
                   <span>Plots</span>
                 </label>
                 <button class="btn btn-mini" id="btnCopyCodeMini">Copy</button>
-                <button class="btn btn-mini" id="btnCloseCodeDrawer" title="Collapse Python drawer (Ctrl+`)" aria-label="Collapse Python drawer">▾ Hide</button>
               </div>
             </div>
             <pre class="code-view" id="codeOutput"><code id="codeHighlight"></code></pre>
-          </div>
+          </section>
         </div>
 
-        <!-- Floating Trigger Pill for Collapsible model.py Drawer -->
-        <button type="button" class="drawer-tab" id="btnToggleCodeDrawer" aria-expanded="false" aria-controls="panelCode" title="Toggle live model.py drawer (Ctrl+`)">
-          <span class="drawer-chevron" aria-hidden="true">▲</span>
-          <span>Live model.py</span>
-          <span class="drawer-lines" id="drawerLinesBadge">0 lines</span>
-        </button>
-
-        <!-- Bottom Validation & Material Swatch Strip -->
+        <!-- Hairline Validation & Material Swatch Strip -->
         <footer class="status-strip">
           <div class="validator-bar" id="validatorBar"></div>
           <div class="legend-strip" id="legendStrip"></div>
@@ -253,7 +263,20 @@
     </main>
   </div>
 
-  <!-- Toast Container -->
+  <!-- Styled Native Confirmation / Validation Dialog -->
+  <dialog id="confirmDialog" class="studio-dialog" aria-labelledby="confirmDialogTitle">
+    <div class="dialog-inner">
+      <h3 id="confirmDialogTitle">Confirm action</h3>
+      <p id="confirmDialogMessage" class="dialog-msg"></p>
+      <div id="confirmDialogIssues" class="dialog-issues" hidden></div>
+      <div class="dialog-actions">
+        <button type="button" class="btn" id="btnDialogCancel">Cancel</button>
+        <button type="button" class="btn btn-primary" id="btnDialogConfirm">Continue</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Toast Notification -->
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script type="module" src="js/app.js"></script>

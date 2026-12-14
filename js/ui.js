@@ -17,6 +17,16 @@ function escHtml(s) {
     .replace(/"/g, '&quot;');
 }
 
+const SVG = {
+  chevDown: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>',
+  chevRight: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>',
+  up: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>',
+  down: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></svg>',
+  dup: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+  close: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>',
+  ext: '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>'
+};
+
 function contrastTextColor(hex) {
   const [r, g, b] = hexToRgbTuple(hex);
   const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
@@ -79,7 +89,7 @@ function renderGeometryTab(container, state, store, { showToast }) {
 
   const renderTiles = list => list.map(m => `
     <button class="shape-tile" data-add-shape="${m.id}" title="${escHtml(m.description)}">
-      <span class="shape-tile-title">+ ${escHtml(m.name)}</span>
+      <span class="shape-tile-title">${escHtml(m.name)}</span>
       <span class="shape-tile-api">${escHtml(m.openmcClass.split('+')[0].trim())}</span>
     </button>
   `).join('');
@@ -128,16 +138,16 @@ function renderGeometryTab(container, state, store, { showToast }) {
           <div class="card ${isExpanded ? 'selected' : ''}" data-shape-card="${sh.id}">
             <div class="card-head">
               <div class="card-title-row">
-                <button class="collapse-btn" data-toggle-shp="${sh.id}" aria-expanded="${isExpanded}" aria-label="${isExpanded ? 'Collapse' : 'Expand'} ${escHtml(sh.name)}">${isExpanded ? '▾' : '▸'}</button>
+                <button class="collapse-btn" data-toggle-shp="${sh.id}" aria-expanded="${isExpanded}" aria-label="${isExpanded ? 'Collapse' : 'Expand'} ${escHtml(sh.name)}">${isExpanded ? SVG.chevDown : SVG.chevRight}</button>
                 <span class="swatch" style="background:${mat?.hex || '#64748b'}"></span>
-                <input type="text" value="${escHtml(sh.name)}" aria-label="Shape name" data-shp-prop="name" data-shp="${sh.id}" style="width:128px;font-weight:600;" />
+                <input type="text" class="card-name-input" value="${escHtml(sh.name)}" aria-label="Shape name" data-shp-prop="name" data-shp="${sh.id}" />
               </div>
               <div class="card-actions">
-                <a class="doc-link" href="${mod.docUrl}" target="_blank" rel="noopener" aria-label="OpenMC documentation for ${escHtml(mod.name)}">Docs↗</a>
-                <button class="btn btn-mini" data-move-shp="${sh.id}" data-dir="-1" ${idx === 0 ? 'disabled' : ''} aria-label="Move ${escHtml(sh.name)} up" title="Move inner / up">↑</button>
-                <button class="btn btn-mini" data-move-shp="${sh.id}" data-dir="1" ${idx === shapes.length - 1 ? 'disabled' : ''} aria-label="Move ${escHtml(sh.name)} down" title="Move outer / down">↓</button>
-                <button class="btn btn-mini" data-dup-shp="${sh.id}" aria-label="Duplicate ${escHtml(sh.name)}" title="Duplicate">⧉</button>
-                <button class="btn btn-mini btn-danger" data-del-shp="${sh.id}" aria-label="Delete ${escHtml(sh.name)}" title="Delete">✕</button>
+                <a class="btn btn-mini" href="${mod.docUrl}" target="_blank" rel="noopener" title="OpenMC docs: ${escHtml(mod.name)}" aria-label="OpenMC documentation for ${escHtml(mod.name)}">${SVG.ext}</a>
+                <button class="btn btn-mini" data-move-shp="${sh.id}" data-dir="-1" ${idx === 0 ? 'disabled' : ''} aria-label="Move ${escHtml(sh.name)} up" title="Move inner / up">${SVG.up}</button>
+                <button class="btn btn-mini" data-move-shp="${sh.id}" data-dir="1" ${idx === shapes.length - 1 ? 'disabled' : ''} aria-label="Move ${escHtml(sh.name)} down" title="Move outer / down">${SVG.down}</button>
+                <button class="btn btn-mini" data-dup-shp="${sh.id}" aria-label="Duplicate ${escHtml(sh.name)}" title="Duplicate">${SVG.dup}</button>
+                <button class="btn btn-mini btn-danger" data-del-shp="${sh.id}" aria-label="Delete ${escHtml(sh.name)}" title="Delete">${SVG.close}</button>
               </div>
             </div>
 
@@ -201,7 +211,7 @@ function renderGeometryTab(container, state, store, { showToast }) {
     <div class="section-hdr">
       <div>
         <h2>Modular CSG Shapes</h2>
-        <p class="section-desc">Order shapes inner → outer when Auto-Nest is enabled.</p>
+        <p class="section-desc">Order shapes inner to outer when Auto-Nest is enabled.</p>
       </div>
     </div>
     <div class="palette-group-label">Primitives</div>
@@ -331,7 +341,7 @@ function renderMaterialsTab(container, state, store, showToast) {
               <option value="ao" ${c.percentType === 'ao' ? 'selected' : ''}>ao</option>
               <option value="wo" ${c.percentType === 'wo' ? 'selected' : ''}>wo</option>
             </select>
-            <button class="btn btn-mini btn-danger" data-del-comp="${m.id}" data-cidx="${idx}" aria-label="Remove composition row" title="Remove row">✕</button>
+            <button class="btn btn-mini btn-danger" data-del-comp="${m.id}" data-cidx="${idx}" aria-label="Remove composition row" title="Remove row">${SVG.close}</button>
           </div>
         `).join('');
 
@@ -340,11 +350,11 @@ function renderMaterialsTab(container, state, store, showToast) {
             <div class="card-head">
               <div class="card-title-row">
                 <span class="swatch" style="background:${m.hex}"></span>
-                <input type="text" aria-label="Material name" value="${escHtml(m.name)}" data-mat-prop="name" data-mat="${m.id}" style="width:165px;font-weight:600;" />
+                <input type="text" aria-label="Material name" value="${escHtml(m.name)}" data-mat-prop="name" data-mat="${m.id}" style="min-width:110px;font-weight:600;" />
               </div>
               <div class="card-actions">
-                <a class="doc-link" href="${DOC_BASE}/pythonapi/generated/openmc.Material.html" target="_blank" rel="noopener">Docs↗</a>
-                <button class="btn btn-mini btn-danger" data-del-mat="${m.id}" aria-label="Delete ${escHtml(m.name)}" title="Delete material">✕</button>
+                <a class="doc-link" href="${DOC_BASE}/pythonapi/generated/openmc.Material.html" target="_blank" rel="noopener">Docs${SVG.ext}</a>
+                <button class="btn btn-mini btn-danger" data-del-mat="${m.id}" aria-label="Delete ${escHtml(m.name)}" title="Delete material">${SVG.close}</button>
               </div>
             </div>
 
@@ -572,7 +582,7 @@ function renderLatticesTab(container, state, store) {
         <h2>2D Lattice Builder</h2>
         <p class="section-desc">Click or drag across cells to paint <code class="inline-code">openmc.RectLattice</code> universes.</p>
       </div>
-      <a class="doc-link" href="${DOC_BASE}/pythonapi/generated/openmc.RectLattice.html" target="_blank" rel="noopener">Docs↗</a>
+      <a class="doc-link" href="${DOC_BASE}/pythonapi/generated/openmc.RectLattice.html" target="_blank" rel="noopener">Docs${SVG.ext}</a>
     </div>
 
     <div class="card">
@@ -620,12 +630,12 @@ function renderLatticesTab(container, state, store) {
 
     <div class="card">
       <div class="card-head">
-        <span class="field-mini-label">1. Select Brush Universe (assigned shape count)</span>
-        <button class="btn btn-mini" id="btnLatJumpGeo" title="Edit pin shapes in Geometry tab">Edit Pins →</button>
+        <span class="field-mini-label">Brush Universe (assigned shape count)</span>
+        <button class="btn btn-mini" id="btnLatJumpGeo" title="Edit pin shapes in Geometry tab">Edit Pins</button>
       </div>
       <div class="lattice-paint-bar">${paintChips}</div>
       <div class="card-head" style="margin-top:4px;">
-        <span class="field-mini-label">2. Click or Drag Grid (Row 0 = +Y Top)</span>
+        <span class="field-mini-label">Lattice Grid (Row 0 = +Y Top)</span>
         <div style="display:flex;gap:4px;">
           <button class="btn btn-mini" id="btnLatFillAll">Fill All</button>
           <button class="btn btn-mini" id="btnLatFillEdge">Fill Border</button>
@@ -681,7 +691,7 @@ function renderLatticesTab(container, state, store) {
     btn.addEventListener('click', () => store.updateUI({ paintKey: btn.dataset.paintKey }))
   );
 
-  // Drag-to-paint support
+  // Drag-to-paint support (F13: register pointerup reset per stroke so it never sticks)
   let painting = false;
   const paintCell = btn => {
     const r = parseInt(btn.dataset.latR, 10);
@@ -692,11 +702,12 @@ function renderLatticesTab(container, state, store) {
     nextGrid[r][c] = brush;
     store.updateLattice({ grid: nextGrid });
   };
-  window.addEventListener('pointerup', () => { painting = false; }, { once: true });
   container.querySelectorAll('[data-lat-r]').forEach(btn => {
     btn.addEventListener('pointerdown', e => {
       e.preventDefault();
       painting = true;
+      window.addEventListener('pointerup', () => { painting = false; }, { once: true });
+      window.addEventListener('pointercancel', () => { painting = false; }, { once: true });
       paintCell(btn);
     });
     btn.addEventListener('pointerenter', () => {
@@ -719,7 +730,7 @@ function renderSettingsTab(container, state, store) {
         <h2>Simulation Settings &amp; Source</h2>
         <p class="section-desc">Configure <code class="inline-code">openmc.Settings</code> and <code class="inline-code">IndependentSource</code>.</p>
       </div>
-      <a class="doc-link" href="${DOC_BASE}/pythonapi/generated/openmc.Settings.html" target="_blank" rel="noopener">Docs↗</a>
+      <a class="doc-link" href="${DOC_BASE}/pythonapi/generated/openmc.Settings.html" target="_blank" rel="noopener">Docs${SVG.ext}</a>
     </div>
 
     <div class="card">
@@ -903,10 +914,10 @@ function renderTalliesTab(container, state, store, showToast) {
     : tallies.map(t => `
         <div class="card">
           <div class="card-head">
-            <input type="text" aria-label="Tally name" value="${escHtml(t.name)}" data-tal-name="${t.id}" style="width:170px;font-weight:600;" />
+            <input type="text" aria-label="Tally name" value="${escHtml(t.name)}" data-tal-name="${t.id}" style="min-width:120px;font-weight:600;" />
             <div class="card-actions">
-              <a class="doc-link" href="${DOC_BASE}/pythonapi/generated/openmc.Tally.html" target="_blank" rel="noopener">Docs↗</a>
-              <button class="btn btn-mini btn-danger" data-del-tal="${t.id}" aria-label="Delete ${escHtml(t.name)}" title="Delete tally">✕</button>
+              <a class="doc-link" href="${DOC_BASE}/pythonapi/generated/openmc.Tally.html" target="_blank" rel="noopener">Docs${SVG.ext}</a>
+              <button class="btn btn-mini btn-danger" data-del-tal="${t.id}" aria-label="Delete ${escHtml(t.name)}" title="Delete tally">${SVG.close}</button>
             </div>
           </div>
           <div class="form-grid">
@@ -1026,20 +1037,30 @@ function renderReferenceTab(container) {
     <div class="ref-card">
       <div class="card-head">
         <strong>${escHtml(sec.title)}</strong>
-        <a class="doc-link" href="${sec.docUrl}" target="_blank" rel="noopener">docs.openmc.org ↗</a>
+        <a class="doc-link" href="${sec.docUrl}" target="_blank" rel="noopener">docs.openmc.org${SVG.ext}</a>
       </div>
-      <p class="section-desc" style="margin:0;">${escHtml(sec.summary)}</p>
+      <p class="section-desc">${escHtml(sec.summary)}</p>
       <div class="ref-eq">${escHtml(sec.equation)}</div>
-      <div style="font-size:11.5px;color:var(--text-muted);"><strong>Note:</strong> ${escHtml(sec.pitfalls)}</div>
+      <div style="font-size:12px;color:var(--text-muted);"><strong>Note:</strong> ${escHtml(sec.pitfalls)}</div>
     </div>
   `).join('');
 
   container.innerHTML = `
     <div class="section-hdr">
       <div>
-        <h2>OpenMC Documentation Reference</h2>
-        <p class="section-desc">Module specifications anchored to <a class="doc-link" href="${DOC_BASE}/" target="_blank" rel="noopener">docs.openmc.org/en/stable/</a>.</p>
+        <h2>OpenMC Reference &amp; Shortcuts</h2>
+        <p class="section-desc">Module specifications anchored to <a class="doc-link" href="${DOC_BASE}/" target="_blank" rel="noopener">docs.openmc.org${SVG.ext}</a>.</p>
       </div>
+    </div>
+    <div class="ref-card">
+      <div class="card-head"><strong>Keyboard Shortcuts</strong></div>
+      <table class="shortcut-table">
+        <tr><td>Undo / Redo</td><td style="text-align:right;"><kbd>Ctrl+Z</kbd> / <kbd>Ctrl+Y</kbd></td></tr>
+        <tr><td>Toggle live model.py</td><td style="text-align:right;"><kbd>Ctrl+\`</kbd></td></tr>
+        <tr><td>Download model.py</td><td style="text-align:right;"><kbd>Ctrl+S</kbd></td></tr>
+        <tr><td>Dismiss menu / drawer</td><td style="text-align:right;"><kbd>Esc</kbd></td></tr>
+        <tr><td>2D Canvas Pan / Zoom / Fit</td><td style="text-align:right;"><kbd>Arrows</kbd> <kbd>+</kbd>/<kbd>-</kbd> <kbd>0</kbd></td></tr>
+      </table>
     </div>
     <input type="text" id="refSearchInput" aria-label="Search OpenMC reference" placeholder="Search OpenMC classes, equations, or pitfalls…" />
     <div id="refCardsList" style="display:flex;flex-direction:column;gap:8px;">${cards}</div>

@@ -278,14 +278,14 @@ export function computeSceneBounds(state) {
   return { minX, maxX, minY, maxY, minZ, maxZ };
 }
 
-export function validateModel(state, overlapCount = 0) {
+export function validateModel(state, overlapCount = 0, overlapPair = null) {
   const issues = [];
   const shapes = state.shapes || [];
   const mats = state.materials || [];
   const settings = state.settings || {};
 
   if (shapes.length === 0 && !state.lattice?.enabled) {
-    issues.push({ level: 'warn', text: 'Empty geometry — add a shape module or load a preset' });
+    issues.push({ level: 'warn', text: 'Empty geometry — add a shape module or load a preset', tab: 'geometry' });
     return issues;
   }
 
@@ -293,20 +293,47 @@ export function validateModel(state, overlapCount = 0) {
   const rootShapes = shapes.filter(s => !s.universe || s.universe === 'root');
   const hasBC = rootShapes.some(s => s.boundaryType === 'vacuum' || s.boundaryType === 'reflective');
   if (!hasBC) {
-    issues.push({ level: 'err', text: 'Missing outer vacuum/reflective boundary_type' });
+    issues.push({
+      level: 'err',
+      text: 'Missing outer vacuum/reflective boundary_type',
+      tab: 'geometry',
+      shapeId: rootShapes[rootShapes.length - 1]?.id || null
+    });
+  } else if (rootShapes.length > 1) {
+    const outer = rootShapes[rootShapes.length - 1];
+    const innerBC = rootShapes.slice(0, -1).find(s => s.boundaryType === 'vacuum' || s.boundaryType === 'reflective');
+    if (outer && outer.boundaryType === 'transmission' && innerBC) {
+      issues.push({
+        level: 'warn',
+        text: `Inner "${innerBC.name}" has ${innerBC.boundaryType} while outermost "${outer.name}" is transmission`,
+        tab: 'geometry',
+        shapeId: outer.id
+      });
+    }
   }
 
   // Overlap check
   if (overlapCount > 0) {
-    issues.push({ level: 'err', text: `${overlapCount} overlapping pixel(s) in 2D slice — enable Auto-Nest or adjust radii` });
+    const pairText = overlapPair ? ` (${overlapPair.a.name} ∩ ${overlapPair.b.name})` : '';
+    issues.push({
+      level: 'err',
+      text: `${overlapCount} overlapping px in 2D slice${pairText} — enable Auto-Nest or adjust radii`,
+      tab: 'geometry',
+      shapeId: overlapPair?.b?.id || overlapPair?.a?.id || null
+    });
   } else {
-    issues.push({ level: 'ok', text: '0 CSG overlaps in active slice' });
+    issues.push({ level: 'ok', text: '0 CSG overlaps', tab: 'geometry' });
   }
 
   // Unassigned materials
   const unassigned = shapes.filter(s => !s.materialId && s.type !== 'boolean');
   if (unassigned.length > 0) {
-    issues.push({ level: 'warn', text: `${unassigned.length} shape(s) assigned void (no material)` });
+    issues.push({
+      level: 'warn',
+      text: `${unassigned.length} shape(s) assigned void (no material)`,
+      tab: 'geometry',
+      shapeId: unassigned[0].id
+    });
   }
 
   // Eigenvalue fissile check
@@ -314,14 +341,14 @@ export function validateModel(state, overlapCount = 0) {
     (m.components || []).some(c => /^U23[35]|^Pu23[9]|^Pu241/i.test(c.name))
   );
   if (settings.runMode === 'eigenvalue' && !hasFissile) {
-    issues.push({ level: 'warn', text: 'Eigenvalue mode selected with no fissile nuclide (U235/Pu239)' });
+    issues.push({ level: 'warn', text: 'Eigenvalue mode with no fissile nuclide (U235/Pu239)', tab: 'materials' });
   }
   if (settings.runMode === 'fixed source' && Number(settings.inactive) > 0) {
-    issues.push({ level: 'warn', text: 'Inactive batches ignored in fixed source mode (set to 0)' });
+    issues.push({ level: 'warn', text: 'Inactive batches ignored in fixed source mode (set to 0)', tab: 'settings' });
   }
 
   if (issues.every(i => i.level !== 'err' && i.level !== 'warn')) {
-    issues.push({ level: 'ok', text: 'Valid OpenMC input ready to export' });
+    issues.push({ level: 'ok', text: 'Valid OpenMC model', tab: 'geometry' });
   }
   return issues;
 }
