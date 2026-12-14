@@ -5,6 +5,7 @@ __pycache__/
 *.h5
 *.xml
 *.png
+!assets/*.png
 .gemini/
 .impeccable/config.local.json
 .impeccable/mocks/

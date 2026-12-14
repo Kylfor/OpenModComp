@@ -178,6 +178,18 @@ button, input, select, textarea {
   align-items: center;
   gap: 8px;
 }
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.brand-logo {
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+  display: block;
+  flex-shrink: 0;
+}
 .brand-title {
   font-weight: 700;
   font-size: 15.5px;
