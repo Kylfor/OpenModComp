@@ -1,5 +1,5 @@
 // Application bootstrapper: wires reactive autorun updates to 2D Viewer, 3D WebGL Viewer,
-// OpenMC Python code generator, validator, toolbar actions, and keyboard shortcuts.
+// OpenMC Python code generator, validator, toolbar actions, accessibility, and keyboard shortcuts.
 import { store, clone } from './state.js';
 import { PRESETS } from './presets.js';
 import { MATERIAL_LIBRARY, SHAPE_MODULES } from './openmcCatalog.js';
@@ -7,7 +7,7 @@ import { Viewer2D } from './viewer2d.js';
 import { Viewer3D } from './viewer3d.js';
 import { generateOpenMCScript, highlightPython } from './codeGenerator.js';
 import { validateModel } from './csgEngine.js';
-import { renderSidebar } from './ui.js';
+import { renderSidebar, patchLiveCardReadouts } from './ui.js';
 
 const sidebarContent = document.getElementById('sidebarContent');
 const canvas2d = document.getElementById('canvas2d');
@@ -23,13 +23,39 @@ const validatorBar = document.getElementById('validatorBar');
 const legendStrip = document.getElementById('legendStrip');
 const renderTimingBadge = document.getElementById('renderTimingBadge');
 const toastEl = document.getElementById('toast');
+const fileMenu = document.getElementById('fileMenu');
 
+const sliceSlider = document.getElementById('sliceSlider');
+const sliceNumber = document.getElementById('sliceNumber');
+const chkShowSource2d = document.getElementById('chkShowSource2d');
+const chkClip3d = document.getElementById('chkClip3d');
+const clipAxis3d = document.getElementById('clipAxis3d');
+const clipSlider3d = document.getElementById('clipSlider3d');
+const chkIncludePlots = document.getElementById('chkIncludePlots');
+
+const scrollByTab = {};
 let toastTimer = null;
-function showToast(msg) {
-  toastEl.textContent = msg;
+
+function showToast(msg, opts = {}) {
+  toastEl.innerHTML = '';
+  const span = document.createElement('span');
+  span.textContent = msg;
+  toastEl.appendChild(span);
+
+  if (opts.undo && store.canUndo()) {
+    const btn = document.createElement('button');
+    btn.className = 'btn btn-mini btn-secondary';
+    btn.textContent = 'Undo';
+    btn.addEventListener('click', () => {
+      store.undo();
+      toastEl.classList.remove('show');
+    });
+    toastEl.appendChild(btn);
+  }
+
   toastEl.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2600);
+  toastTimer = setTimeout(() => toastEl.classList.remove('show'), opts.duration || (opts.undo ? 4500 : 2800));
 }
 
 let currentOverlapCount = 0;
@@ -59,6 +85,19 @@ function updateCountsAndButtons(state) {
   document.getElementById('sliceAxisLabel').textContent = `${perpAxis}:`;
   meta2d.textContent = `${axis.toUpperCase()} @ ${perpAxis} = ${slicePos.toFixed(2)} cm`;
 
+  // Sync all 2D/3D/Code controls with state (fixes F3)
+  if (document.activeElement !== sliceSlider) sliceSlider.value = slicePos;
+  if (document.activeElement !== sliceNumber) sliceNumber.value = slicePos;
+  chkShowSource2d.checked = state.view?.showSource2d !== false;
+
+  const clipOn = !!state.view?.clipEnabled;
+  chkClip3d.checked = clipOn;
+  clipAxis3d.disabled = !clipOn;
+  clipSlider3d.disabled = !clipOn;
+  clipAxis3d.value = state.view?.clipAxis || 'z';
+  if (document.activeElement !== clipSlider3d) clipSlider3d.value = Number(state.view?.clipPos) || 0;
+  chkIncludePlots.checked = state.settings?.includePlots !== false;
+
   document.querySelectorAll('#planeSelector .mini-btn').forEach(b =>
     b.classList.toggle('active', b.dataset.plane === axis)
   );
@@ -66,9 +105,11 @@ function updateCountsAndButtons(state) {
     b.classList.toggle('active', b.dataset.mode === (state.view?.mode3d || 'solid'))
   );
 
-  // Sync sidebar tab pills
+  // Sync sidebar tabs & ARIA tabpanel link (fixes F5)
+  const activeTab = state.ui?.activeTab || 'geometry';
+  sidebarContent.setAttribute('aria-labelledby', `tab-${activeTab}`);
   document.querySelectorAll('.tab-btn').forEach(b => {
-    const active = b.dataset.tab === (state.ui?.activeTab || 'geometry');
+    const active = b.dataset.tab === activeTab;
     b.classList.toggle('active', active);
     b.setAttribute('aria-selected', String(active));
   });
@@ -76,9 +117,23 @@ function updateCountsAndButtons(state) {
 
 function updateLegendAndValidation(state) {
   const issues = validateModel(state, currentOverlapCount);
-  validatorBar.innerHTML = issues.map(i => `
-    <span class="val-pill val-${i.level}">${i.level === 'ok' ? '✓' : i.level === 'warn' ? '⚠' : '✕'} ${i.text}</span>
-  `).join('');
+  validatorBar.innerHTML = '';
+  for (const i of issues) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `val-pill val-${i.level}`;
+    btn.textContent = `${i.level === 'ok' ? '✓' : i.level === 'warn' ? '⚠' : '✕'} ${i.text}`;
+    btn.addEventListener('click', () => {
+      if (/fissile|inactive|eigenvalue|fixed source/i.test(i.text)) {
+        store.updateUI({ activeTab: 'settings' });
+      } else if (/material|void/i.test(i.text)) {
+        store.updateUI({ activeTab: 'materials' });
+      } else {
+        store.updateUI({ activeTab: 'geometry' });
+      }
+    });
+    validatorBar.appendChild(btn);
+  }
 
   legendStrip.innerHTML = (state.materials || []).map(m => `
     <span class="legend-chip">
@@ -91,20 +146,17 @@ function updateLegendAndValidation(state) {
 let autorunTimer = null;
 function runAutorunPipeline(state, meta) {
   const t0 = performance.now();
+  const activeTab = state.ui?.activeTab || 'geometry';
 
-  // Re-render sidebar only when structural UI/data changed (not while dragging slider or view-only updates unless tab changed)
   if (meta?.reason !== 'update_view' && meta?.reason !== 'update_shape' && meta?.reason !== 'update_material') {
     renderSidebar(sidebarContent, store, { viewer2d, viewer3d, showToast });
-  } else if (meta?.reason === 'update_material') {
-    const activeType = document.activeElement?.type;
-    if (activeType !== 'text' && activeType !== 'number') {
-      renderSidebar(sidebarContent, store, { viewer2d, viewer3d, showToast });
-    }
+    if (scrollByTab[activeTab] != null) sidebarContent.scrollTop = scrollByTab[activeTab];
+  } else if (meta?.reason === 'update_shape' || meta?.reason === 'update_material') {
+    patchLiveCardReadouts(sidebarContent, state);
   }
 
   updateCountsAndButtons(state);
 
-  // 2D + 3D + Code autorun
   viewer2d.render(state);
   viewer3d.render(state);
 
@@ -124,28 +176,54 @@ store.subscribe((state, meta) => {
   autorunTimer = setTimeout(() => runAutorunPipeline(state, meta), 25);
 });
 
-// --- Topbar & Controls Wiring ---
-document.querySelectorAll('.tab-btn').forEach(btn => {
+// --- Sidebar Tabs + Arrow-Key Navigation + Scroll Persistence ---
+const tabButtons = [...document.querySelectorAll('.tab-btn')];
+tabButtons.forEach((btn, idx) => {
   btn.addEventListener('click', () => {
+    const prevTab = store.getState().ui?.activeTab || 'geometry';
+    scrollByTab[prevTab] = sidebarContent.scrollTop;
     store.updateUI({ activeTab: btn.dataset.tab });
   });
+  btn.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
+      e.preventDefault();
+      const next = tabButtons[(idx + 1) % tabButtons.length];
+      next.focus();
+      next.click();
+    } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+      e.preventDefault();
+      const prev = tabButtons[(idx - 1 + tabButtons.length) % tabButtons.length];
+      prev.focus();
+      prev.click();
+    }
+  });
 });
+
+function hasUnsavedWork() {
+  const s = store.getState();
+  return s.shapes.length > 0 || s.materials.length > 0 || s.lattice?.enabled;
+}
 
 document.getElementById('presetSelect').addEventListener('change', e => {
   const key = e.target.value;
   if (!key || !PRESETS[key]) return;
+  if (hasUnsavedWork() && !window.confirm(`Replace current model with "${PRESETS[key].label}"? (You can still Undo with Ctrl+Z.)`)) {
+    e.target.value = '';
+    return;
+  }
   viewer2d.userZoomed = false;
   viewer3d.hasAutoFitted = false;
   store.loadProject(PRESETS[key].build(), 'preset');
-  showToast(`Loaded preset: ${PRESETS[key].label}`);
+  showToast(`Loaded preset: ${PRESETS[key].label}`, { undo: true });
   e.target.value = '';
 });
 
 document.getElementById('btnBlank').addEventListener('click', () => {
+  if (hasUnsavedWork() && !window.confirm('Clear workspace to a Blank Canvas? (You can still Undo with Ctrl+Z.)')) return;
   viewer2d.userZoomed = false;
   viewer3d.hasAutoFitted = false;
   store.resetBlank();
-  showToast('Reset to Blank Canvas');
+  showToast('Reset to Blank Canvas', { undo: true });
 });
 
 document.getElementById('btnQuickCylinder').addEventListener('click', () => {
@@ -173,17 +251,17 @@ document.getElementById('btnQuickLoadPin').addEventListener('click', () => {
 document.getElementById('btnUndo').addEventListener('click', () => store.undo());
 document.getElementById('btnRedo').addEventListener('click', () => store.redo());
 
+// Allow Ctrl+Z/Ctrl+Y on checkboxes & sliders; only skip on text-entry controls (fixes F7)
 window.addEventListener('keydown', e => {
+  const el = document.activeElement;
+  const isTextEntry = el && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && ['text', 'number', 'search', 'email', 'url'].includes(el.type)));
+  if (isTextEntry) return;
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
-    if (document.activeElement?.tagName !== 'INPUT' && document.activeElement?.tagName !== 'TEXTAREA') {
-      e.preventDefault();
-      store.undo();
-    }
+    e.preventDefault();
+    store.undo();
   } else if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey))) {
-    if (document.activeElement?.tagName !== 'INPUT' && document.activeElement?.tagName !== 'TEXTAREA') {
-      e.preventDefault();
-      store.redo();
-    }
+    e.preventDefault();
+    store.redo();
   }
 });
 
@@ -202,13 +280,9 @@ document.querySelectorAll('#planeSelector .mini-btn').forEach(btn => {
   btn.addEventListener('click', () => {
     viewer2d.userZoomed = false;
     store.updateView({ plane2d: btn.dataset.plane, slicePos: 0 });
-    document.getElementById('sliceSlider').value = 0;
-    document.getElementById('sliceNumber').value = 0;
   });
 });
 
-const sliceSlider = document.getElementById('sliceSlider');
-const sliceNumber = document.getElementById('sliceNumber');
 sliceSlider.addEventListener('input', () => {
   sliceNumber.value = sliceSlider.value;
   store.updateView({ slicePos: parseFloat(sliceSlider.value) || 0 });
@@ -218,9 +292,7 @@ sliceNumber.addEventListener('input', () => {
   store.updateView({ slicePos: parseFloat(sliceNumber.value) || 0 });
 });
 
-document.getElementById('chkShowSource2d').addEventListener('change', e =>
-  store.updateView({ showSource2d: e.target.checked })
-);
+chkShowSource2d.addEventListener('change', e => store.updateView({ showSource2d: e.target.checked }));
 document.getElementById('btnFit2d').addEventListener('click', () => viewer2d.fit());
 document.getElementById('btnExportPng2d').addEventListener('click', () => {
   viewer2d.exportPNG(`${(store.getState().meta?.name || 'openmc').replace(/\s+/g, '_')}_2d.png`);
@@ -235,23 +307,24 @@ document.querySelectorAll('#cam3dPresets .mini-btn').forEach(btn =>
   btn.addEventListener('click', () => viewer3d.setCameraPreset(btn.dataset.cam))
 );
 
-const chkClip3d = document.getElementById('chkClip3d');
-const clipAxis3d = document.getElementById('clipAxis3d');
-const clipSlider3d = document.getElementById('clipSlider3d');
-chkClip3d.addEventListener('change', () => {
-  clipAxis3d.disabled = !chkClip3d.checked;
-  clipSlider3d.disabled = !chkClip3d.checked;
-  store.updateView({ clipEnabled: chkClip3d.checked });
-});
+chkClip3d.addEventListener('change', () => store.updateView({ clipEnabled: chkClip3d.checked }));
 clipAxis3d.addEventListener('change', () => store.updateView({ clipAxis: clipAxis3d.value }));
 clipSlider3d.addEventListener('input', () => store.updateView({ clipPos: parseFloat(clipSlider3d.value) || 0 }));
 
-// Code & JSON Actions
-document.getElementById('chkIncludePlots').addEventListener('change', e =>
-  store.updateSettings({ includePlots: e.target.checked })
-);
+// Code & JSON Actions (with export safety check for F10)
+chkIncludePlots.addEventListener('change', e => store.updateSettings({ includePlots: e.target.checked }));
+
+function confirmExportIfErrors(actionLabel) {
+  const errs = validateModel(store.getState(), currentOverlapCount).filter(i => i.level === 'err');
+  if (errs.length === 0) return true;
+  return window.confirm(
+    `Your model currently has ${errs.length} validation error(s):\n• ${errs.map(e => e.text).join('\n• ')}\n\n${actionLabel} anyway?`
+  );
+}
 
 function copyCode() {
+  if (fileMenu) fileMenu.open = false;
+  if (!confirmExportIfErrors('Copy model.py')) return;
   navigator.clipboard.writeText(latestPythonCode).then(
     () => showToast('Copied model.py to clipboard'),
     () => showToast('Clipboard permission denied')
@@ -261,6 +334,7 @@ document.getElementById('btnCopyCode').addEventListener('click', copyCode);
 document.getElementById('btnCopyCodeMini').addEventListener('click', copyCode);
 
 document.getElementById('btnDownloadCode').addEventListener('click', () => {
+  if (!confirmExportIfErrors('Download model.py')) return;
   const blob = new Blob([latestPythonCode], { type: 'text/x-python' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -271,6 +345,7 @@ document.getElementById('btnDownloadCode').addEventListener('click', () => {
 });
 
 document.getElementById('btnExportJson').addEventListener('click', () => {
+  if (fileMenu) fileMenu.open = false;
   const blob = new Blob([JSON.stringify(store.getState(), null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -281,7 +356,10 @@ document.getElementById('btnExportJson').addEventListener('click', () => {
 });
 
 const jsonFileInput = document.getElementById('jsonFileInput');
-document.getElementById('btnImportJson').addEventListener('click', () => jsonFileInput.click());
+document.getElementById('btnImportJson').addEventListener('click', () => {
+  if (fileMenu) fileMenu.open = false;
+  jsonFileInput.click();
+});
 jsonFileInput.addEventListener('change', e => {
   const file = e.target.files?.[0];
   if (!file) return;
@@ -297,11 +375,16 @@ jsonFileInput.addEventListener('change', e => {
       store.loadProject(obj, 'import');
       showToast(`Imported ${file.name}`);
     } catch (err) {
-      showToast(`Import failed: ${err.message}`);
+      showToast(`Import failed: ${err.message}`, { duration: 6000 });
     }
   };
   reader.readAsText(file);
   e.target.value = '';
+});
+
+// Close File dropdown on outside click
+document.addEventListener('click', e => {
+  if (fileMenu?.open && !fileMenu.contains(e.target)) fileMenu.open = false;
 });
 
 // Theme Toggle
@@ -313,7 +396,6 @@ document.getElementById('btnTheme').addEventListener('click', () => {
   viewer2d.render(store.getState());
 });
 
-// Resize listener for 2D canvas
 window.addEventListener('resize', () => viewer2d.render(store.getState()));
 
 // Boot!
