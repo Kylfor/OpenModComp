@@ -40,6 +40,37 @@ export function computeShapeVolume(shape, allShapes = []) {
       const L = Math.max(0, Number(p.length) || 0);
       return { volumeCm3: (Math.PI * L / 3) * (r1 * r1 + r1 * r2 + r2 * r2), note: '(πL/3)(r₁²+r₁r₂+r₂²)' };
     }
+    case 'torus': {
+      const a = Math.max(0, Number(p.a) || 0);
+      const b = Math.max(0, Number(p.b) || 0);
+      const c = Math.max(0, Number(p.c) || 0);
+      return { volumeCm3: 2 * Math.PI * Math.PI * a * b * c, note: '2π²·A·B·C' };
+    }
+    case 'zplane':
+    case 'xplane':
+    case 'yplane': {
+      if (p.mode === 'halfspace') return { volumeCm3: null, note: 'Unbounded half-space' };
+      const t = Math.max(0, Number(p.thickness) || 0);
+      const ext = Math.max(1, Number(p.extent) || 16);
+      return { volumeCm3: t * ext * ext, note: 'Slab (display span)' };
+    }
+    case 'plane':
+      return { volumeCm3: null, note: 'Ax+By+Cz=D half-space' };
+    case 'inf_cylinder':
+      return { volumeCm3: null, note: 'Infinite cylinder' };
+    case 'inf_cone':
+      return { volumeCm3: null, note: 'Infinite cone' };
+    case 'quadric': {
+      const a = Number(p.a) || 0, b = Number(p.b) || 0, c = Number(p.c) || 0;
+      const d = Number(p.d) || 0, e = Number(p.e) || 0, f = Number(p.f) || 0;
+      const k = Number(p.k) || 0;
+      if (a > 0 && b > 0 && c > 0 && d === 0 && e === 0 && f === 0 && k < 0) {
+        const rhs = -k;
+        const rx = Math.sqrt(rhs / a), ry = Math.sqrt(rhs / b), rz = Math.sqrt(rhs / c);
+        return { volumeCm3: (4 / 3) * Math.PI * rx * ry * rz, note: '(4/3)π·rx·ry·rz' };
+      }
+      return { volumeCm3: null, note: 'Quadric F(x,y,z)≤0' };
+    }
     case 'boolean': {
       const a = allShapes.find(s => s.id === p.shapeAId);
       const b = allShapes.find(s => s.id === p.shapeBId);
@@ -125,6 +156,64 @@ export function evaluatePointInShape(shape, x, y, z, allShapes = [], depth = 0) 
       const rTop = Number(p.rTop) || 0;
       const rAtZ = rBot + (rTop - rBot) * t;
       return dx * dx + dy * dy <= rAtZ * rAtZ;
+    }
+    case 'torus': {
+      const a = Math.max(1e-6, Number(p.a) || 1);
+      const b = Math.max(1e-6, Number(p.b) || 0.5);
+      const c = Math.max(1e-6, Number(p.c) || 0.5);
+      const ax = p.axis || 'z';
+      let rho, axial;
+      if (ax === 'z') { rho = Math.hypot(dx, dy); axial = dz; }
+      else if (ax === 'y') { rho = Math.hypot(dx, dz); axial = dy; }
+      else { rho = Math.hypot(dy, dz); axial = dx; }
+      return ((axial * axial) / (b * b)) + (((rho - a) * (rho - a)) / (c * c)) <= 1.0;
+    }
+    case 'zplane': {
+      const z0 = Number(p.z0) || 0;
+      if (p.mode === 'halfspace') return p.side === 'above' ? z >= z0 : z <= z0;
+      const ht = Math.max(0.001, Number(p.thickness) || 2) / 2;
+      return Math.abs(z - z0) <= ht;
+    }
+    case 'xplane': {
+      const x0 = Number(p.x0) || 0;
+      if (p.mode === 'halfspace') return p.side === 'above' ? x >= x0 : x <= x0;
+      const ht = Math.max(0.001, Number(p.thickness) || 2) / 2;
+      return Math.abs(x - x0) <= ht;
+    }
+    case 'yplane': {
+      const y0 = Number(p.y0) || 0;
+      if (p.mode === 'halfspace') return p.side === 'above' ? y >= y0 : y <= y0;
+      const ht = Math.max(0.001, Number(p.thickness) || 2) / 2;
+      return Math.abs(y - y0) <= ht;
+    }
+    case 'plane': {
+      const val = (Number(p.a) || 0) * x + (Number(p.b) || 0) * y + (Number(p.c) || 0) * z - (Number(p.d) || 0);
+      return p.side === 'pos' ? val >= 0 : val <= 0;
+    }
+    case 'inf_cylinder': {
+      const r = Number(p.r) || 0;
+      const ax = p.axis || 'z';
+      if (ax === 'z') return dx * dx + dy * dy <= r * r;
+      if (ax === 'y') return dx * dx + dz * dz <= r * r;
+      return dy * dy + dz * dz <= r * r;
+    }
+    case 'inf_cone': {
+      const r2 = Math.max(1e-9, Number(p.r2) || 0.25);
+      const ax = p.axis || 'z';
+      let rad2, axial;
+      if (ax === 'z') { rad2 = dx * dx + dy * dy; axial = dz; }
+      else if (ax === 'y') { rad2 = dx * dx + dz * dz; axial = dy; }
+      else { rad2 = dy * dy + dz * dz; axial = dx; }
+      if (p.sheet === 'upper' && axial < 0) return false;
+      if (p.sheet === 'lower' && axial > 0) return false;
+      return rad2 <= r2 * axial * axial;
+    }
+    case 'quadric': {
+      const a = Number(p.a) || 0, b = Number(p.b) || 0, c = Number(p.c) || 0;
+      const d = Number(p.d) || 0, e = Number(p.e) || 0, f = Number(p.f) || 0;
+      const g = Number(p.g) || 0, h = Number(p.h) || 0, j = Number(p.j) || 0, k = Number(p.k) || 0;
+      const val = a * x * x + b * y * y + c * z * z + d * x * y + e * y * z + f * x * z + g * x + h * y + j * z + k;
+      return val <= 0;
     }
     case 'boolean': {
       const sA = allShapes.find(s => s.id === p.shapeAId);
@@ -256,6 +345,20 @@ export function computeSceneBounds(state) {
       const r = Math.max(Number(p.rBottom) || 0, Number(p.rTop) || 0, 0.5);
       rx = ry = r;
       rz = (Number(p.length) || 2) / 2;
+    } else if (sh.type === 'torus') {
+      const a = Number(p.a) || 6, b = Number(p.b) || 1.5, c = Number(p.c) || 1.5;
+      const ax = p.axis || 'z';
+      if (ax === 'z') { rx = a + c; ry = a + c; rz = b; }
+      else if (ax === 'y') { rx = a + c; ry = b; rz = a + c; }
+      else { rx = b; ry = a + c; rz = a + c; }
+    } else if (sh.type === 'zplane' || sh.type === 'xplane' || sh.type === 'yplane' || sh.type === 'plane') {
+      const ext = (Number(p.extent) || 16) / 2;
+      rx = ry = rz = ext;
+    } else if (sh.type === 'inf_cylinder') {
+      const r = Number(p.r) || 1.5;
+      rx = ry = rz = Math.max(r, 8);
+    } else if (sh.type === 'inf_cone' || sh.type === 'quadric') {
+      rx = ry = rz = 8;
     }
 
     minX = Math.min(minX, x0 - rx); maxX = Math.max(maxX, x0 + rx);

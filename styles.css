@@ -480,6 +480,7 @@ button, input, select, textarea {
   padding: 10px 14px;
   border-bottom: 1px solid var(--border-ink);
   background: var(--bg-elev);
+  flex-shrink: 0;
 }
 .section-hdr h2 {
   font-size: 12px;
@@ -502,13 +503,31 @@ button, input, select, textarea {
   color: var(--text-muted);
 }
 
-/* SINGLE-COLUMN HAIRLINE-RULED CSG PRIMITIVES LIST (Zero 2-Col Rectangles!) */
+/* Search Bar + SINGLE-COLUMN HAIRLINE-RULED CSG PRIMITIVES LIST (Zero 2-Col Rectangles!) */
+.csg-search-wrap {
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-elev);
+  flex-shrink: 0;
+}
+.csg-search-wrap input[type="search"] {
+  width: 100%;
+  background: var(--bg-input);
+  color: var(--text);
+  border: 1px solid var(--border-ink);
+  padding: 6px 9px;
+  font-size: 12.5px;
+}
 .csg-list {
   display: flex;
   flex-direction: column;
+  max-height: 248px;
+  overflow-y: auto;
+  flex-shrink: 0;
   border-bottom: 1px solid var(--border-ink);
   background: var(--bg-elev);
 }
+.csg-row[hidden] { display: none; }
 .csg-row {
   width: 100%;
   border: none;
@@ -569,6 +588,7 @@ button, input, select, textarea {
   display: flex;
   flex-direction: column;
   gap: 9px;
+  flex-shrink: 0;
 }
 .card.selected {
   background: var(--bg-pane);

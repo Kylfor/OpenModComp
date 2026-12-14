@@ -637,5 +637,131 @@ export const PRESETS = {
       ],
       ui: { activeTab: 'settings', selectedShapeId: 'shp_src', paintKey: 'F' }
     })
+  },
+
+  tokamak_torus: {
+    label: 'Tokamak Torus Blanket (ZTorus + Sphere)',
+    build: () => ({
+      ...createBlankProject(),
+      meta: { name: 'Tokamak ZTorus Blanket & Shield', version: '1.0' },
+      materials: [
+        {
+          id: 'mat_plasma',
+          name: 'D-T Plasma Cavity',
+          density: 0.0001,
+          densityUnit: 'g/cm3',
+          temperature: 600.0,
+          hex: '#F472B6',
+          opacity: 0.75,
+          sab: [],
+          components: [
+            { kind: 'nuclide', name: 'H2', value: 0.5, percentType: 'ao' },
+            { kind: 'nuclide', name: 'H3', value: 0.5, percentType: 'ao' }
+          ]
+        },
+        {
+          id: 'mat_blanket',
+          name: 'Li-Pb Breeding Blanket',
+          density: 9.4,
+          densityUnit: 'g/cm3',
+          temperature: 600.0,
+          hex: '#38BDF8',
+          opacity: 0.5,
+          sab: [],
+          components: [
+            { kind: 'element', name: 'Pb', value: 0.83, percentType: 'ao' },
+            { kind: 'element', name: 'Li', value: 0.17, percentType: 'ao' }
+          ]
+        },
+        {
+          id: 'mat_vessel',
+          name: 'SS-304 Cryostat Sphere',
+          density: 8.0,
+          densityUnit: 'g/cm3',
+          temperature: 293.6,
+          hex: '#475569',
+          opacity: 0.22,
+          sab: [],
+          components: [
+            { kind: 'element', name: 'Fe', value: 0.70, percentType: 'wo' },
+            { kind: 'element', name: 'Cr', value: 0.19, percentType: 'wo' },
+            { kind: 'element', name: 'Ni', value: 0.10, percentType: 'wo' },
+            { kind: 'element', name: 'Mn', value: 0.01, percentType: 'wo' }
+          ]
+        }
+      ],
+      shapes: [
+        {
+          id: 'shp_tor_core',
+          name: 'Plasma Torus',
+          type: 'torus',
+          materialId: 'mat_plasma',
+          universe: 'root',
+          boundaryType: 'transmission',
+          autoNest: false,
+          params: { axis: 'z', x0: 0, y0: 0, z0: 0, a: 6.0, b: 1.4, c: 1.4 }
+        },
+        {
+          id: 'shp_tor_blanket',
+          name: 'Breeding Blanket Torus',
+          type: 'torus',
+          materialId: 'mat_blanket',
+          universe: 'root',
+          boundaryType: 'transmission',
+          autoNest: true,
+          params: { axis: 'z', x0: 0, y0: 0, z0: 0, a: 6.0, b: 2.3, c: 2.3 }
+        },
+        {
+          id: 'shp_cryo',
+          name: 'Cryostat Boundary Sphere',
+          type: 'sphere',
+          materialId: 'mat_vessel',
+          universe: 'root',
+          boundaryType: 'vacuum',
+          autoNest: true,
+          params: { x0: 0, y0: 0, z0: 0, r: 10.5 }
+        }
+      ],
+      settings: {
+        runMode: 'fixed source',
+        batches: 25,
+        inactive: 0,
+        particles: 20000,
+        temperature: 600.0,
+        temperatureMethod: 'interpolation',
+        photonTransport: true,
+        entropyMesh: false,
+        entropyShape: [4, 4, 4],
+        includePlots: true
+      },
+      source: {
+        enabled: true,
+        spaceType: 'point',
+        center: [6.0, 0, 0],
+        halfWidths: [0.5, 0.5, 0.5],
+        radius: 0.5,
+        height: 1.0,
+        energyType: 'discrete',
+        discreteEnergyMeV: 14.1,
+        tabularEnergies: '0.1e6, 1.0e6, 14.1e6',
+        tabularProbs: '0.0, 0.1, 0.9',
+        strength: 1.0e18,
+        particle: 'neutron',
+        angleType: 'isotropic',
+        onlyFissionable: false
+      },
+      tallies: [
+        {
+          id: 'tal_tbr',
+          name: 'Blanket Heating & Flux',
+          scores: ['flux', 'heating', 'absorption'],
+          filterType: 'cell',
+          targetShapeId: 'shp_tor_blanket',
+          particleFilter: 'neutron',
+          energyGroups: true
+        }
+      ],
+      ui: { activeTab: 'geometry', selectedShapeId: 'shp_tor_core', paintKey: 'F' }
+    })
   }
 };

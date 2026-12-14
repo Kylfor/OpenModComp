@@ -107,7 +107,7 @@ export const SHAPE_MODULES = [
   {
     id: 'cone',
     name: 'Truncated Cone / Frustum',
-    openmcClass: 'openmc.ZCone (r² at z₀) + ZPlanes',
+    openmcClass: 'openmc.ZCone / XCone / YCone + Planes',
     equation: 'r(z) = r_bot + (r_top - r_bot)(z - z_bot)/L,  z ∈ [z₀ - L/2, z₀ + L/2]',
     docUrl: `${DOC_BASE}/pythonapi/generated/openmc.ZCone.html`,
     description: 'Tapered conical nozzle, collimator, or fuel end-cap frustum.',
@@ -119,6 +119,143 @@ export const SHAPE_MODULES = [
       { key: 'x0', label: 'Center x₀ (cm)', type: 'number', step: 0.5 },
       { key: 'y0', label: 'Center y₀ (cm)', type: 'number', step: 0.5 },
       { key: 'z0', label: 'Center z₀ (cm)', type: 'number', step: 0.5 }
+    ]
+  },
+  {
+    id: 'torus',
+    name: 'Torus (ZTorus / XTorus / YTorus)',
+    openmcClass: 'openmc.ZTorus / XTorus / YTorus',
+    equation: '(z - z₀)²/B² + (√((x-x₀)²+(y-y₀)²) - A)²/C² = 1',
+    docUrl: `${DOC_BASE}/pythonapi/generated/openmc.ZTorus.html`,
+    description: 'Toroidal surface for tokamak plasma vessels, blankets, or ring headers.',
+    defaultParams: { axis: 'z', x0: 0, y0: 0, z0: 0, a: 6.0, b: 1.5, c: 1.5 },
+    fields: [
+      { key: 'axis', label: 'Axis', type: 'select', options: ['z', 'y', 'x'] },
+      { key: 'a', label: 'Major Radius A (cm)', type: 'number', step: 0.25, min: 0.01 },
+      { key: 'b', label: 'Axial Minor B (cm)', type: 'number', step: 0.1, min: 0.01 },
+      { key: 'c', label: 'Radial Minor C (cm)', type: 'number', step: 0.1, min: 0.01 },
+      { key: 'x0', label: 'Center x₀ (cm)', type: 'number', step: 0.5 },
+      { key: 'y0', label: 'Center y₀ (cm)', type: 'number', step: 0.5 },
+      { key: 'z0', label: 'Center z₀ (cm)', type: 'number', step: 0.5 }
+    ]
+  },
+  {
+    id: 'zplane',
+    name: 'Z-Plane Slab / Half-Space',
+    openmcClass: 'openmc.ZPlane',
+    equation: 'z - z₀ = 0  (half-space ± or slab z ∈ [z₀ - t/2, z₀ + t/2])',
+    docUrl: `${DOC_BASE}/pythonapi/generated/openmc.ZPlane.html`,
+    description: 'Horizontal plane perpendicular to Z-axis (axial reflector, floor, or slab).',
+    defaultParams: { mode: 'slab', z0: 0, thickness: 2.0, side: 'below', extent: 16.0 },
+    fields: [
+      { key: 'mode', label: 'Region Mode', type: 'select', options: ['slab', 'halfspace'] },
+      { key: 'z0', label: 'Plane z₀ (cm)', type: 'number', step: 0.5 },
+      { key: 'thickness', label: 'Slab Thickness (cm)', type: 'number', step: 0.25, min: 0.01 },
+      { key: 'side', label: 'Half-Space Side', type: 'select', options: ['below', 'above'] },
+      { key: 'extent', label: '3D Display Width (cm)', type: 'number', step: 1, min: 1 }
+    ]
+  },
+  {
+    id: 'xplane',
+    name: 'X-Plane Slab / Half-Space',
+    openmcClass: 'openmc.XPlane',
+    equation: 'x - x₀ = 0  (half-space ± or slab x ∈ [x₀ - t/2, x₀ + t/2])',
+    docUrl: `${DOC_BASE}/pythonapi/generated/openmc.XPlane.html`,
+    description: 'Vertical plane perpendicular to X-axis (shield wall or slab boundary).',
+    defaultParams: { mode: 'slab', x0: 0, thickness: 2.0, side: 'below', extent: 16.0 },
+    fields: [
+      { key: 'mode', label: 'Region Mode', type: 'select', options: ['slab', 'halfspace'] },
+      { key: 'x0', label: 'Plane x₀ (cm)', type: 'number', step: 0.5 },
+      { key: 'thickness', label: 'Slab Thickness (cm)', type: 'number', step: 0.25, min: 0.01 },
+      { key: 'side', label: 'Half-Space Side', type: 'select', options: ['below', 'above'] },
+      { key: 'extent', label: '3D Display Width (cm)', type: 'number', step: 1, min: 1 }
+    ]
+  },
+  {
+    id: 'yplane',
+    name: 'Y-Plane Slab / Half-Space',
+    openmcClass: 'openmc.YPlane',
+    equation: 'y - y₀ = 0  (half-space ± or slab y ∈ [y₀ - t/2, y₀ + t/2])',
+    docUrl: `${DOC_BASE}/pythonapi/generated/openmc.YPlane.html`,
+    description: 'Vertical plane perpendicular to Y-axis (shield wall or slab boundary).',
+    defaultParams: { mode: 'slab', y0: 0, thickness: 2.0, side: 'below', extent: 16.0 },
+    fields: [
+      { key: 'mode', label: 'Region Mode', type: 'select', options: ['slab', 'halfspace'] },
+      { key: 'y0', label: 'Plane y₀ (cm)', type: 'number', step: 0.5 },
+      { key: 'thickness', label: 'Slab Thickness (cm)', type: 'number', step: 0.25, min: 0.01 },
+      { key: 'side', label: 'Half-Space Side', type: 'select', options: ['below', 'above'] },
+      { key: 'extent', label: '3D Display Width (cm)', type: 'number', step: 1, min: 1 }
+    ]
+  },
+  {
+    id: 'plane',
+    name: 'Arbitrary Plane (Ax+By+Cz=D)',
+    openmcClass: 'openmc.Plane',
+    equation: 'A·x + B·y + C·z = D  (negative - or positive + half-space)',
+    docUrl: `${DOC_BASE}/pythonapi/generated/openmc.Plane.html`,
+    description: 'General tilted/angled plane defined by normal (A, B, C) and offset D.',
+    defaultParams: { a: 1, b: 1, c: 0, d: 2.0, side: 'neg', extent: 16.0 },
+    fields: [
+      { key: 'a', label: 'Coeff A (x)', type: 'number', step: 0.1 },
+      { key: 'b', label: 'Coeff B (y)', type: 'number', step: 0.1 },
+      { key: 'c', label: 'Coeff C (z)', type: 'number', step: 0.1 },
+      { key: 'd', label: 'Offset D', type: 'number', step: 0.5 },
+      { key: 'side', label: 'Half-Space', type: 'select', options: ['neg', 'pos'] },
+      { key: 'extent', label: '3D Display Span (cm)', type: 'number', step: 1, min: 1 }
+    ]
+  },
+  {
+    id: 'inf_cylinder',
+    name: 'Infinite Cylinder',
+    openmcClass: 'openmc.ZCylinder / XCylinder / YCylinder',
+    equation: '(x - x₀)² + (y - y₀)² = r²  (unbounded axially)',
+    docUrl: `${DOC_BASE}/pythonapi/generated/openmc.ZCylinder.html`,
+    description: 'Pure unbounded OpenMC cylinder surface (no axial ZPlane/XPlane caps).',
+    defaultParams: { axis: 'z', x0: 0, y0: 0, z0: 0, r: 1.5 },
+    fields: [
+      { key: 'axis', label: 'Axis', type: 'select', options: ['z', 'y', 'x'] },
+      { key: 'r', label: 'Radius r (cm)', type: 'number', step: 0.05, min: 0.001 },
+      { key: 'x0', label: 'Center x₀ (cm)', type: 'number', step: 0.5 },
+      { key: 'y0', label: 'Center y₀ (cm)', type: 'number', step: 0.5 },
+      { key: 'z0', label: 'Center z₀ (cm)', type: 'number', step: 0.5 }
+    ]
+  },
+  {
+    id: 'inf_cone',
+    name: 'Infinite Cone (ZCone/XCone/YCone)',
+    openmcClass: 'openmc.ZCone / XCone / YCone',
+    equation: '(x - x₀)² + (y - y₀)² = r² · (z - z₀)²',
+    docUrl: `${DOC_BASE}/pythonapi/generated/openmc.ZCone.html`,
+    description: 'Pure OpenMC conical surface defined by apex (x₀, y₀, z₀) and squared slope r².',
+    defaultParams: { axis: 'z', x0: 0, y0: 0, z0: 0, r2: 0.25, sheet: 'upper' },
+    fields: [
+      { key: 'axis', label: 'Axis', type: 'select', options: ['z', 'y', 'x'] },
+      { key: 'r2', label: 'Slope r²', type: 'number', step: 0.05, min: 0.001 },
+      { key: 'sheet', label: 'Sheet', type: 'select', options: ['upper', 'lower', 'both'] },
+      { key: 'x0', label: 'Apex x₀ (cm)', type: 'number', step: 0.5 },
+      { key: 'y0', label: 'Apex y₀ (cm)', type: 'number', step: 0.5 },
+      { key: 'z0', label: 'Apex z₀ (cm)', type: 'number', step: 0.5 }
+    ]
+  },
+  {
+    id: 'quadric',
+    name: 'General Quadric Surface',
+    openmcClass: 'openmc.Quadric',
+    equation: 'Ax² + By² + Cz² + Dxy + Eyz + Fxz + Gx + Hy + Jz + K = 0',
+    docUrl: `${DOC_BASE}/pythonapi/generated/openmc.Quadric.html`,
+    description: 'General 2nd-order surface (ellipsoid, hyperboloid, paraboloid, rotated cylinder).',
+    defaultParams: { a: 0.0625, b: 0.1111, c: 0.04, d: 0, e: 0, f: 0, g: 0, h: 0, j: 0, k: -1.0 },
+    fields: [
+      { key: 'a', label: 'A (x²)', type: 'number', step: 0.01 },
+      { key: 'b', label: 'B (y²)', type: 'number', step: 0.01 },
+      { key: 'c', label: 'C (z²)', type: 'number', step: 0.01 },
+      { key: 'd', label: 'D (xy)', type: 'number', step: 0.01 },
+      { key: 'e', label: 'E (yz)', type: 'number', step: 0.01 },
+      { key: 'f', label: 'F (xz)', type: 'number', step: 0.01 },
+      { key: 'g', label: 'G (x)', type: 'number', step: 0.1 },
+      { key: 'h', label: 'H (y)', type: 'number', step: 0.1 },
+      { key: 'j', label: 'J (z)', type: 'number', step: 0.1 },
+      { key: 'k', label: 'K (const)', type: 'number', step: 0.25 }
     ]
   },
   {
@@ -370,6 +507,74 @@ export const MATERIAL_LIBRARY = [
       { kind: 'element', name: 'Ar', value: 0.0129, percentType: 'wo' }
     ],
     notes: 'Atmospheric air gap / ambient region'
+  },
+  {
+    key: 'lead_shield',
+    name: 'Lead Shield (Pb)',
+    density: 11.34,
+    densityUnit: 'g/cm3',
+    temperature: 293.6,
+    hex: '#475569',
+    opacity: 0.85,
+    sab: [],
+    components: [
+      { kind: 'element', name: 'Pb', value: 1.0, percentType: 'wo' }
+    ],
+    notes: 'High-Z gamma-ray biological shielding'
+  },
+  {
+    key: 'concrete',
+    name: 'Concrete (Ordinary)',
+    density: 2.30,
+    densityUnit: 'g/cm3',
+    temperature: 293.6,
+    hex: '#A8A29E',
+    opacity: 0.75,
+    sab: [],
+    components: [
+      { kind: 'element', name: 'O', value: 0.5291, percentType: 'wo' },
+      { kind: 'element', name: 'Si', value: 0.3370, percentType: 'wo' },
+      { kind: 'element', name: 'Ca', value: 0.0440, percentType: 'wo' },
+      { kind: 'element', name: 'Al', value: 0.0339, percentType: 'wo' },
+      { kind: 'element', name: 'H', value: 0.0100, percentType: 'wo' },
+      { kind: 'element', name: 'Fe', value: 0.0140, percentType: 'wo' },
+      { kind: 'element', name: 'Na', value: 0.0160, percentType: 'wo' },
+      { kind: 'element', name: 'K', value: 0.0130, percentType: 'wo' },
+      { kind: 'element', name: 'Mg', value: 0.0020, percentType: 'wo' },
+      { kind: 'element', name: 'C', value: 0.0010, percentType: 'wo' }
+    ],
+    notes: 'Standard structural & biological shield concrete'
+  },
+  {
+    key: 'borated_poly',
+    name: 'Borated Polyethylene (5% B)',
+    density: 0.95,
+    densityUnit: 'g/cm3',
+    temperature: 293.6,
+    hex: '#F59E0B',
+    opacity: 0.7,
+    sab: ['c_H_in_CH2'],
+    components: [
+      { kind: 'element', name: 'C', value: 0.814, percentType: 'wo' },
+      { kind: 'element', name: 'H', value: 0.136, percentType: 'wo' },
+      { kind: 'element', name: 'B', value: 0.050, percentType: 'wo' }
+    ],
+    notes: 'Fast-neutron moderation + thermal capture shield'
+  },
+  {
+    key: 'sic_triso',
+    name: 'Silicon Carbide (SiC)',
+    density: 3.18,
+    densityUnit: 'g/cm3',
+    temperature: 900.0,
+    hex: '#14B8A6',
+    opacity: 0.85,
+    sab: [],
+    components: [
+      { kind: 'element', name: 'Si', value: 1.0, percentType: 'ao' },
+      { kind: 'element', name: 'C', value: 1.0, percentType: 'ao' }
+    ],
+    notes: 'High-temperature TRISO coating & ATF cladding'
   }
 ];
 
@@ -415,6 +620,27 @@ export const REFERENCE_SECTIONS = [
     summary: 'Scores physical quantities (flux, fission, absorption, heating, kappa-fission) over CellFilter, MaterialFilter, RegularMesh MeshFilter, and EnergyFilter.',
     equation: 'tally.filters = [openmc.MeshFilter(mesh), openmc.EnergyFilter([0, 0.625, 1e5, 2e7])] • tally.scores = ["flux"]',
     pitfalls: 'EnergyFilter boundaries are in eV (e.g., 0.625 eV thermal cutoff, 100 keV fast cutoff, 20 MeV upper bound).'
+  },
+  {
+    title: 'openmc.XPlane / YPlane / ZPlane / Plane',
+    docUrl: `${DOC_BASE}/pythonapi/generated/openmc.Plane.html`,
+    summary: 'Planar surfaces splitting 3D space into negative (-) and positive (+) half-spaces, or paired to bound finite slabs and axial caps.',
+    equation: 'XPlane(x0) • YPlane(y0) • ZPlane(z0) • Plane(a, b, c, d): Ax + By + Cz = D',
+    pitfalls: 'Use -zplane for z < z0 (below) and +zplane for z > z0 (above). Assign boundary_type="vacuum" | "reflective" | "periodic" | "white" on outermost planes.'
+  },
+  {
+    title: 'openmc.ZTorus / XTorus / YTorus & openmc.Quadric',
+    docUrl: `${DOC_BASE}/pythonapi/generated/openmc.ZTorus.html`,
+    summary: 'Higher-order CSG surfaces for toroidal fusion vessels (tokamaks, blankets) and general 2nd-order quadrics (ellipsoids, hyperboloids, rotated cylinders).',
+    equation: 'ZTorus(x0,y0,z0,a,b,c): (z-z₀)²/B² + (√((x-x₀)²+(y-y₀)²)-A)²/C² = 1  |  Quadric: Ax²+By²+Cz²+Dxy+Eyz+Fxz+Gx+Hy+Jz+K=0',
+    pitfalls: 'For ZTorus, A is major radius, B is axial minor semi-axis, and C is radial minor semi-axis (A > C for a ring torus).'
+  },
+  {
+    title: 'openmc.HexLattice (Hexagonal Assemblies)',
+    docUrl: `${DOC_BASE}/pythonapi/generated/openmc.HexLattice.html`,
+    summary: 'Arranges repeated Universe objects in concentric hexagonal rings (VVER, HTGR, SFR, and TRISO compacts).',
+    equation: 'hex_lat.center = (0., 0.) • hex_lat.pitch = (p,) • hex_lat.universes = [outer_ring, ..., [center]]',
+    pitfalls: 'In HexLattice, universes[0] is the OUTERMOST ring (6·N elements for ring N) and the last entry is the 1-element center ring.'
   },
   {
     title: 'openmc.Plot & Geometry Debugging',

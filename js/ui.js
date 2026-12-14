@@ -79,23 +79,39 @@ export function renderSidebar(container, store, { viewer2d, viewer3d, showToast 
 
 const SHAPE_ICONS = {
   cylinder: '<svg class="csg-row-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><ellipse cx="12" cy="5.5" rx="7" ry="2.8"/><path d="M5 5.5v13c0 1.55 3.13 2.8 7 2.8s7-1.25 7-2.8v-13"/></svg>',
+  cyl_shell: '<svg class="csg-row-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><ellipse cx="12" cy="5.5" rx="7.5" ry="2.8"/><ellipse cx="12" cy="5.5" rx="3.4" ry="1.2"/><path d="M4.5 5.5v13c0 1.55 3.36 2.8 7.5 2.8s7.5-1.25 7.5-2.8v-13"/></svg>',
+  inf_cylinder: '<svg class="csg-row-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><line x1="6" y1="2.5" x2="6" y2="21.5"/><line x1="18" y1="2.5" x2="18" y2="21.5"/><ellipse cx="12" cy="12" rx="6" ry="2.4" stroke-dasharray="2 2"/></svg>',
   box: '<svg class="csg-row-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><polygon points="12 2.5 21 7 21 17 12 21.5 3 17 3 7 12 2.5"/><polyline points="3 7 12 11.5 21 7"/><line x1="12" y1="11.5" x2="12" y2="21.5"/></svg>',
   sphere: '<svg class="csg-row-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><ellipse cx="12" cy="12" rx="8.5" ry="3.2"/></svg>',
-  hex_prism: '<svg class="csg-row-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><polygon points="12 2.5 20 7 20 17 12 21.5 4 17 4 7 12 2.5"/></svg>',
-  cyl_shell: '<svg class="csg-row-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><ellipse cx="12" cy="5.5" rx="7.5" ry="2.8"/><ellipse cx="12" cy="5.5" rx="3.4" ry="1.2"/><path d="M4.5 5.5v13c0 1.55 3.36 2.8 7.5 2.8s7.5-1.25 7.5-2.8v-13"/></svg>',
   sphere_shell: '<svg class="csg-row-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.3"/></svg>',
+  hex_prism: '<svg class="csg-row-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><polygon points="12 2.5 20 7 20 17 12 21.5 4 17 4 7 12 2.5"/></svg>',
   cone: '<svg class="csg-row-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><ellipse cx="12" cy="5.5" rx="4" ry="1.6"/><path d="M8 5.5L4.5 18.5c0 1.6 3.36 2.8 7.5 2.8s7.5-1.2 7.5-2.8L16 5.5"/></svg>',
+  inf_cone: '<svg class="csg-row-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><polygon points="12 3 20 20 4 20 12 3"/></svg>',
+  torus: '<svg class="csg-row-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><ellipse cx="12" cy="12" rx="9" ry="5.5"/><ellipse cx="12" cy="12" rx="4" ry="2"/></svg>',
+  zplane: '<svg class="csg-row-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><polygon points="3 12 12 7 21 12 12 17 3 12"/><line x1="12" y1="3" x2="12" y2="7"/></svg>',
+  xplane: '<svg class="csg-row-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><polygon points="9 4 15 7 15 20 9 17 9 4"/><line x1="3" y1="12" x2="9" y2="12"/></svg>',
+  yplane: '<svg class="csg-row-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><polygon points="5 6 19 6 19 18 5 18 5 6"/><line x1="12" y1="18" x2="12" y2="22"/></svg>',
+  plane: '<svg class="csg-row-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><polygon points="4 16 14 4 20 8 10 20 4 16"/></svg>',
+  quadric: '<svg class="csg-row-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><ellipse cx="12" cy="12" rx="9" ry="5" transform="rotate(-25 12 12)"/><ellipse cx="12" cy="12" rx="5" ry="9" transform="rotate(-25 12 12)" stroke-dasharray="2 2"/></svg>',
   boolean: '<svg class="csg-row-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3.5" y="3.5" width="11" height="11"/><rect x="9.5" y="9.5" width="11" height="11"/></svg>'
 };
 
 const SHAPE_SHORT_API = {
   cylinder: 'ZCylinder',
+  cyl_shell: 'CylShell',
+  inf_cylinder: 'InfCyl',
   box: 'RectPrism',
   sphere: 'Sphere',
-  hex_prism: 'HexPrism',
-  cyl_shell: 'CylShell',
   sphere_shell: 'SphShell',
-  cone: 'ZCone',
+  hex_prism: 'HexPrism',
+  cone: 'Frustum',
+  inf_cone: 'ZCone',
+  torus: 'ZTorus',
+  zplane: 'ZPlane',
+  xplane: 'XPlane',
+  yplane: 'YPlane',
+  plane: 'Plane',
+  quadric: 'Quadric',
   boolean: 'Boolean'
 };
 
@@ -107,15 +123,16 @@ function renderGeometryTab(container, state, store, { showToast }) {
   const universeOptions = ['root', ...new Set([...latUnivs, ...existingUnivs])];
 
   const orderedShapes = [
-    'cylinder', 'box', 'sphere', 'hex_prism',
-    'cyl_shell', 'sphere_shell', 'cone', 'boolean'
+    'cylinder', 'cyl_shell', 'box', 'sphere', 'sphere_shell', 'hex_prism',
+    'torus', 'cone', 'zplane', 'xplane', 'yplane', 'plane',
+    'inf_cylinder', 'inf_cone', 'quadric', 'boolean'
   ].map(id => SHAPE_MODULES.find(m => m.id === id)).filter(Boolean);
 
   const selectedShape = shapes.find(s => s.id === state.ui?.selectedShapeId);
   const activePrim = selectedShape?.type || 'cylinder';
 
   const csgRowsHtml = orderedShapes.map(m => `
-    <button class="csg-row ${m.id === activePrim ? 'active-prim' : ''}" data-add-shape="${m.id}" title="${escHtml(m.description)}">
+    <button class="csg-row ${m.id === activePrim ? 'active-prim' : ''}" data-add-shape="${m.id}" data-search="${escHtml((m.name + ' ' + m.openmcClass + ' ' + m.description).toLowerCase())}" title="${escHtml(m.description)}">
       <span class="csg-row-left">
         ${SHAPE_ICONS[m.id] || ''}
         <span class="csg-row-name">${escHtml(m.name)}</span>
@@ -204,6 +221,8 @@ function renderGeometryTab(container, state, store, { showToast }) {
                     <option value="transmission" ${sh.boundaryType === 'transmission' ? 'selected' : ''}>transmission</option>
                     <option value="vacuum" ${sh.boundaryType === 'vacuum' ? 'selected' : ''}>vacuum</option>
                     <option value="reflective" ${sh.boundaryType === 'reflective' ? 'selected' : ''}>reflective</option>
+                    <option value="periodic" ${sh.boundaryType === 'periodic' ? 'selected' : ''}>periodic</option>
+                    <option value="white" ${sh.boundaryType === 'white' ? 'selected' : ''}>white</option>
                   </select>
                 </div>
                 <div class="field full help-box" id="help_bc_${sh.id}" hidden>
@@ -239,15 +258,29 @@ function renderGeometryTab(container, state, store, { showToast }) {
 
   container.innerHTML = `
     <div class="section-hdr">
-      <h2>CSG Primitives</h2>
+      <h2>CSG Primitives &amp; Surfaces (${orderedShapes.length})</h2>
     </div>
-    <div class="csg-list" role="group" aria-label="Add CSG shape module">${csgRowsHtml}</div>
+    <div class="csg-search-wrap">
+      <input type="search" id="shapeSearchInput" aria-label="Search OpenMC surfaces and shapes" placeholder="Search ZPlane, ZTorus, Quadric, Cone…" />
+    </div>
+    <div class="csg-list" id="csgPrimitivesList" role="group" aria-label="Add CSG shape module">${csgRowsHtml}</div>
     <div class="section-hdr">
       <h2>Active Cells (${shapes.length})</h2>
       ${mats.length === 0 ? `<button class="btn btn-mini btn-secondary" id="btnQuickAddWater">+ Water Mat</button>` : ''}
     </div>
     ${cardsHtml}
   `;
+
+  const shapeSearch = container.querySelector('#shapeSearchInput');
+  if (shapeSearch) {
+    shapeSearch.addEventListener('input', () => {
+      const q = shapeSearch.value.trim().toLowerCase();
+      container.querySelectorAll('#csgPrimitivesList .csg-row').forEach(row => {
+        const hay = row.dataset.search || row.textContent.toLowerCase();
+        row.hidden = !!q && !hay.includes(q);
+      });
+    });
+  }
 
   container.querySelectorAll('[data-add-shape]').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -409,6 +442,16 @@ function renderMaterialsTab(container, state, store, showToast) {
                   <input type="number" aria-label="Temperature in Kelvin" step="1" min="1" value="${m.temperature || 293.6}" data-mat-num="temperature" data-mat="${m.id}" style="width:68px;" />
                 </div>
               </div>
+              <div class="field">
+                <label>Depletion Volume (cm³)</label>
+                <input type="number" step="0.1" min="0" placeholder="Auto" value="${m.volume || ''}" data-mat-num="volume" data-mat="${m.id}" />
+              </div>
+              <div class="field" style="justify-content:flex-end;">
+                <label class="chk-inline" title="Enable openmc.deplete burnup tracking">
+                  <input type="checkbox" data-mat-chk="depletable" data-mat="${m.id}" ${m.depletable ? 'checked' : ''} />
+                  <span>Depletable</span>
+                </label>
+              </div>
             </div>
 
             <div class="field">
@@ -512,6 +555,11 @@ function renderMaterialsTab(container, state, store, showToast) {
 
   container.querySelectorAll('[data-mat-num]').forEach(el => {
     el.addEventListener('input', () => {
+      if (el.dataset.matNum === 'volume' && el.value.trim() === '') {
+        el.classList.remove('is-invalid');
+        store.updateMaterial(el.dataset.mat, { volume: null });
+        return;
+      }
       const v = parseFloat(el.value);
       const bad = Number.isNaN(v) || v < 0;
       el.classList.toggle('is-invalid', bad);
@@ -519,6 +567,9 @@ function renderMaterialsTab(container, state, store, showToast) {
       if (!bad) store.updateMaterial(el.dataset.mat, { [el.dataset.matNum]: v });
     });
   });
+  container.querySelectorAll('[data-mat-chk]').forEach(el =>
+    el.addEventListener('change', () => store.updateMaterial(el.dataset.mat, { [el.dataset.matChk]: el.checked }))
+  );
 
   container.querySelectorAll('[data-mat-sab]').forEach(el => {
     el.addEventListener('change', () => {
@@ -792,6 +843,10 @@ function renderSettingsTab(container, state, store) {
             <input type="checkbox" id="setEntropy" ${st.entropyMesh ? 'checked' : ''} ${st.runMode === 'fixed source' ? 'disabled' : ''} />
             <span>Shannon Entropy Mesh</span>
           </label>
+          <label class="chk-inline" title="Enable implicit capture / survival biasing">
+            <input type="checkbox" id="setSurvival" ${st.survivalBiasing ? 'checked' : ''} />
+            <span>Survival Biasing</span>
+          </label>
         </div>
       </div>
     </div>
@@ -818,6 +873,7 @@ function renderSettingsTab(container, state, store) {
           <label for="srcEnergyType">Energy Spectrum</label>
           <select id="srcEnergyType">
             <option value="watt" ${src.energyType === 'watt' ? 'selected' : ''}>stats.Watt (Fission)</option>
+            <option value="maxwell" ${src.energyType === 'maxwell' ? 'selected' : ''}>stats.Maxwell (Thermal/Fission)</option>
             <option value="discrete" ${src.energyType === 'discrete' ? 'selected' : ''}>stats.Discrete (Mono)</option>
             <option value="tabular_histogram" ${src.energyType === 'tabular_histogram' ? 'selected' : ''}>stats.Tabular (MCNP Bin → PDF)</option>
           </select>
@@ -887,6 +943,8 @@ function renderSettingsTab(container, state, store) {
   container.querySelector('#setTemp').addEventListener('change', e => store.updateSettings({ temperature: parseFloat(e.target.value) || 293.6 }));
   container.querySelector('#setPhoton').addEventListener('change', e => store.updateSettings({ photonTransport: e.target.checked }));
   container.querySelector('#setEntropy').addEventListener('change', e => store.updateSettings({ entropyMesh: e.target.checked }));
+  const setSurvival = container.querySelector('#setSurvival');
+  if (setSurvival) setSurvival.addEventListener('change', e => store.updateSettings({ survivalBiasing: e.target.checked }));
 
   container.querySelector('#srcEnabled').addEventListener('change', e => store.updateSource({ enabled: e.target.checked }));
   container.querySelector('#srcSpaceType').addEventListener('change', e => store.updateSource({ spaceType: e.target.value }));
@@ -931,7 +989,7 @@ function renderTalliesTab(container, state, store, showToast) {
   const tallies = state.tallies || [];
   const shapes = state.shapes || [];
   const mats = state.materials || [];
-  const allScores = ['flux', 'fission', 'nu-fission', 'absorption', 'heating', 'elastic'];
+  const allScores = ['flux', 'fission', 'nu-fission', 'absorption', 'heating', 'kappa-fission', 'scatter', 'total', 'damage-energy'];
 
   const cardsHtml = tallies.length === 0
     ? `<div class="card"><p class="section-desc">No tallies defined yet. Add an <code class="inline-code">openmc.Tally</code> to score flux, fission, or heating rates.</p></div>`
@@ -951,6 +1009,16 @@ function renderTalliesTab(container, state, store, showToast) {
                 <option value="cell" ${t.filterType === 'cell' ? 'selected' : ''}>CellFilter</option>
                 <option value="material" ${t.filterType === 'material' ? 'selected' : ''}>MaterialFilter</option>
                 <option value="mesh" ${t.filterType === 'mesh' ? 'selected' : ''}>MeshFilter (RegularMesh)</option>
+                <option value="cyl_mesh" ${t.filterType === 'cyl_mesh' ? 'selected' : ''}>MeshFilter (CylindricalMesh)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>ParticleFilter</label>
+              <select data-tal-pfilter="${t.id}">
+                <option value="all" ${(t.particleFilter || 'all') === 'all' ? 'selected' : ''}>All Particles</option>
+                <option value="neutron" ${t.particleFilter === 'neutron' ? 'selected' : ''}>neutron</option>
+                <option value="photon" ${t.particleFilter === 'photon' ? 'selected' : ''}>photon</option>
+                <option value="electron" ${t.particleFilter === 'electron' ? 'selected' : ''}>electron</option>
               </select>
             </div>
             <div class="field">
@@ -1020,6 +1088,9 @@ function renderTalliesTab(container, state, store, showToast) {
   );
   container.querySelectorAll('[data-tal-ftype]').forEach(el =>
     el.addEventListener('change', () => store.updateTally(el.dataset.talFtype, { filterType: el.value }))
+  );
+  container.querySelectorAll('[data-tal-pfilter]').forEach(el =>
+    el.addEventListener('change', () => store.updateTally(el.dataset.talPfilter, { particleFilter: el.value }))
   );
   container.querySelectorAll('[data-tal-target-shp]').forEach(el =>
     el.addEventListener('change', () => store.updateTally(el.dataset.talTargetShp, { targetShapeId: el.value }))

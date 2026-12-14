@@ -43,6 +43,8 @@ export function generateOpenMCScript(state) {
       lines.push(`${mv} = openmc.Material(name=${JSON.stringify(m.name)})`);
       lines.push(`${mv}.set_density(${JSON.stringify(m.densityUnit || 'g/cm3')}, ${num(m.density, 6)})`);
       if (m.temperature) lines.push(`${mv}.temperature = ${num(m.temperature, 2)}`);
+      if (m.depletable) lines.push(`${mv}.depletable = True`);
+      if (m.volume && Number(m.volume) > 0) lines.push(`${mv}.volume = ${num(m.volume, 4)}`);
       for (const c of m.components || []) {
         if (!c.name) continue;
         if (c.kind === 'nuclide') {
@@ -170,6 +172,52 @@ export function generateOpenMCScript(state) {
         lines.push(`${v}_bot = openmc.ZPlane(z0=${num(zBot)}${bc})`);
         lines.push(`${rv} = -${v}_cone & +${v}_bot & -${v}_top`);
       }
+    } else if (sh.type === 'torus') {
+      const ax = p.axis || 'z';
+      const cls = ax === 'x' ? 'XTorus' : ax === 'y' ? 'YTorus' : 'ZTorus';
+      lines.push(`${v}_tor = openmc.${cls}(x0=${num(p.x0)}, y0=${num(p.y0)}, z0=${num(p.z0)}, a=${num(p.a)}, b=${num(p.b)}, c=${num(p.c)}${bc})`);
+      lines.push(`${rv} = -${v}_tor`);
+    } else if (sh.type === 'zplane' || sh.type === 'xplane' || sh.type === 'yplane') {
+      const axisChar = sh.type[0];
+      const cls = `${axisChar.toUpperCase()}Plane`;
+      const coordKey = `${axisChar}0`;
+      const c0 = Number(p[coordKey]) || 0;
+      if (p.mode === 'halfspace') {
+        lines.push(`${v}_pln = openmc.${cls}(${coordKey}=${num(c0)}${bc})`);
+        lines.push(`${rv} = ${p.side === 'above' ? '+' : '-'}${v}_pln`);
+      } else {
+        const ht = Math.max(0.001, Number(p.thickness) || 2) / 2;
+        lines.push(`${v}_lo = openmc.${cls}(${coordKey}=${num(c0 - ht)}${bc})`);
+        lines.push(`${v}_hi = openmc.${cls}(${coordKey}=${num(c0 + ht)}${bc})`);
+        lines.push(`${rv} = +${v}_lo & -${v}_hi`);
+      }
+    } else if (sh.type === 'plane') {
+      lines.push(`${v}_pln = openmc.Plane(a=${num(p.a)}, b=${num(p.b)}, c=${num(p.c)}, d=${num(p.d)}${bc})`);
+      lines.push(`${rv} = ${p.side === 'pos' ? '+' : '-'}${v}_pln`);
+    } else if (sh.type === 'inf_cylinder') {
+      const ax = p.axis || 'z';
+      if (ax === 'z') lines.push(`${v}_cyl = openmc.ZCylinder(x0=${num(p.x0)}, y0=${num(p.y0)}, r=${num(p.r)}${bc})`);
+      else if (ax === 'y') lines.push(`${v}_cyl = openmc.YCylinder(x0=${num(p.x0)}, z0=${num(p.z0)}, r=${num(p.r)}${bc})`);
+      else lines.push(`${v}_cyl = openmc.XCylinder(y0=${num(p.y0)}, z0=${num(p.z0)}, r=${num(p.r)}${bc})`);
+      lines.push(`${rv} = -${v}_cyl`);
+    } else if (sh.type === 'inf_cone') {
+      const ax = p.axis || 'z';
+      const cls = ax === 'x' ? 'XCone' : ax === 'y' ? 'YCone' : 'ZCone';
+      const pCls = ax === 'x' ? 'XPlane' : ax === 'y' ? 'YPlane' : 'ZPlane';
+      const pArg = `${ax}0=${num(p[`${ax}0`])}`;
+      lines.push(`${v}_cone = openmc.${cls}(x0=${num(p.x0)}, y0=${num(p.y0)}, z0=${num(p.z0)}, r2=${num(p.r2, 6)}${bc})`);
+      if (p.sheet === 'upper') {
+        lines.push(`${v}_apex = openmc.${pCls}(${pArg})`);
+        lines.push(`${rv} = -${v}_cone & +${v}_apex`);
+      } else if (p.sheet === 'lower') {
+        lines.push(`${v}_apex = openmc.${pCls}(${pArg})`);
+        lines.push(`${rv} = -${v}_cone & -${v}_apex`);
+      } else {
+        lines.push(`${rv} = -${v}_cone`);
+      }
+    } else if (sh.type === 'quadric') {
+      lines.push(`${v}_quad = openmc.Quadric(a=${num(p.a, 6)}, b=${num(p.b, 6)}, c=${num(p.c, 6)}, d=${num(p.d, 6)}, e=${num(p.e, 6)}, f=${num(p.f, 6)}, g=${num(p.g, 6)}, h=${num(p.h, 6)}, j=${num(p.j, 6)}, k=${num(p.k, 6)}${bc})`);
+      lines.push(`${rv} = -${v}_quad`);
     } else if (sh.type === 'boolean') {
       const rA = regionVarById.get(p.shapeAId) || 'None';
       const rB = regionVarById.get(p.shapeBId) || 'None';
@@ -274,6 +322,7 @@ export function generateOpenMCScript(state) {
   lines.push(`settings.particles = ${Math.max(10, parseInt(settings.particles, 10) || 10000)}`);
   lines.push(`settings.temperature = {'default': ${num(settings.temperature || 293.6, 2)}, 'method': ${JSON.stringify(settings.temperatureMethod || 'interpolation')}}`);
   if (settings.photonTransport) lines.push('settings.photon_transport = True');
+  if (settings.survivalBiasing) lines.push('settings.survival_biasing = True');
 
   if (src.enabled) {
     const [cx, cy, cz] = src.center || [0, 0, 0];
@@ -310,6 +359,9 @@ export function generateOpenMCScript(state) {
       } else {
         lines.push('energy_dist = openmc.stats.Watt()');
       }
+    } else if (src.energyType === 'maxwell') {
+      const thetaEv = (Number(src.maxwellTempMeV) || 1.2895) * 1e6;
+      lines.push(`energy_dist = openmc.stats.Maxwell(theta=${thetaEv.toExponential(4)})`);
     } else {
       lines.push('energy_dist = openmc.stats.Watt()');
     }
@@ -351,6 +403,13 @@ export function generateOpenMCScript(state) {
         lines.push(`${tv}_mesh.lower_left = (-6.0, -6.0, -6.0)`);
         lines.push(`${tv}_mesh.upper_right = (6.0, 6.0, 6.0)`);
         filterExprs.push(`openmc.MeshFilter(${tv}_mesh)`);
+      } else if (t.filterType === 'cyl_mesh') {
+        const [nr, nphi, nz] = t.meshShape || [8, 1, 10];
+        lines.push(`${tv}_mesh = openmc.CylindricalMesh(r_grid=[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0], z_grid=[-6.0, 0.0, 6.0], phi_grid=[0.0, 6.2831853])  # ${nr}x${nphi}x${nz}`);
+        filterExprs.push(`openmc.MeshFilter(${tv}_mesh)`);
+      }
+      if (t.particleFilter && t.particleFilter !== 'all') {
+        filterExprs.push(`openmc.ParticleFilter([${JSON.stringify(t.particleFilter)}])`);
       }
       if (t.energyGroups) {
         filterExprs.push('openmc.EnergyFilter([0.0, 0.625, 1.0e5, 2.0e7])');

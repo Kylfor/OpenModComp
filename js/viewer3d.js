@@ -212,6 +212,72 @@ export class Viewer3D {
       return geo;
     }
 
+    if (sh.type === 'torus') {
+      const a = Math.max(0.05, Number(p.a) || 6);
+      const b = Math.max(0.02, Number(p.b) || 1.5);
+      const c = Math.max(0.02, Number(p.c) || 1.5);
+      const geo = new THREE.TorusGeometry(a, c, 24, 64);
+      if (Math.abs(b - c) > 1e-4) geo.scale(1, 1, b / c);
+      const ax = p.axis || 'z';
+      if (ax === 'y') geo.rotateX(Math.PI / 2);
+      else if (ax === 'x') geo.rotateY(Math.PI / 2);
+      return geo;
+    }
+
+    if (sh.type === 'zplane' || sh.type === 'xplane' || sh.type === 'yplane') {
+      const ext = Math.max(2, Number(p.extent) || 16);
+      const t = p.mode === 'halfspace' ? 0.12 : Math.max(0.05, Number(p.thickness) || 2);
+      if (sh.type === 'zplane') return new THREE.BoxGeometry(ext, ext, t);
+      if (sh.type === 'xplane') return new THREE.BoxGeometry(t, ext, ext);
+      return new THREE.BoxGeometry(ext, t, ext);
+    }
+
+    if (sh.type === 'plane') {
+      const ext = Math.max(2, Number(p.extent) || 16);
+      const geo = new THREE.BoxGeometry(ext, ext, 0.14);
+      const nx = Number(p.a) || 0, ny = Number(p.b) || 0, nz = Number(p.c) || 0;
+      const n = new THREE.Vector3(nx, ny, nz);
+      if (n.lengthSq() > 1e-9) {
+        const len = n.length();
+        const unit = n.clone().divideScalar(len);
+        const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), unit);
+        geo.applyQuaternion(q);
+        const dist = (Number(p.d) || 0) / len;
+        geo.translate(unit.x * dist, unit.y * dist, unit.z * dist);
+      }
+      return geo;
+    }
+
+    if (sh.type === 'inf_cylinder') {
+      const r = Math.max(0.01, Number(p.r) || 1.5);
+      const geo = new THREE.CylinderGeometry(r, r, 32, 44);
+      this.#orientAxis(geo, p.axis || 'z');
+      return geo;
+    }
+
+    if (sh.type === 'inf_cone') {
+      const r2 = Math.max(0.001, Number(p.r2) || 0.25);
+      const h = 10;
+      const rad = Math.sqrt(r2) * h;
+      const geo = new THREE.CylinderGeometry(rad, 0.001, h, 44);
+      geo.translate(0, h / 2, 0);
+      if (p.sheet === 'lower') geo.rotateX(Math.PI);
+      this.#orientAxis(geo, p.axis || 'z');
+      return geo;
+    }
+
+    if (sh.type === 'quadric') {
+      const a = Number(p.a) || 0, b = Number(p.b) || 0, c = Number(p.c) || 0;
+      const k = Number(p.k) || 0;
+      if (a > 0 && b > 0 && c > 0 && k < 0) {
+        const rhs = -k;
+        const geo = new THREE.SphereGeometry(1, 36, 24);
+        geo.scale(Math.sqrt(rhs / a), Math.sqrt(rhs / b), Math.sqrt(rhs / c));
+        return geo;
+      }
+      return new THREE.BoxGeometry(6, 6, 6);
+    }
+
     return null;
   }
 
