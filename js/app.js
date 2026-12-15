@@ -7,7 +7,12 @@ import { Viewer2D } from './viewer2d.js';
 import { Viewer3D } from './viewer3d.js';
 import { generateOpenMCScript, highlightPython } from './codeGenerator.js';
 import { validateModel } from './csgEngine.js';
-import { renderSidebar, patchLiveCardReadouts } from './ui.js';
+import { renderSidebar, patchLiveCardReadouts, patchRunTab } from './ui.js';
+import { LocalRunnerClient } from './runnerClient.js';
+import { downloadColabNotebook } from './colabExporter.js';
+
+const runner = new LocalRunnerClient();
+const runRailDot = document.getElementById('runRailDot');
 
 const sidebarContent = document.getElementById('sidebarContent');
 const canvas2d = document.getElementById('canvas2d');
@@ -236,7 +241,7 @@ function runAutorunPipeline(state, meta) {
   const activeTab = state.ui?.activeTab || 'geometry';
 
   if (meta?.reason !== 'update_view' && meta?.reason !== 'update_shape' && meta?.reason !== 'update_material') {
-    renderSidebar(sidebarContent, store, { viewer2d, viewer3d, showToast });
+    renderSidebar(sidebarContent, store, { viewer2d, viewer3d, showToast, runner });
     if (scrollByTab[activeTab] != null) sidebarContent.scrollTop = scrollByTab[activeTab];
   } else if (meta?.reason === 'update_shape' || meta?.reason === 'update_material') {
     patchLiveCardReadouts(sidebarContent, state);
@@ -503,6 +508,16 @@ async function copyCode() {
 document.getElementById('btnCopyCode').addEventListener('click', copyCode);
 document.getElementById('btnCopyCodeMini').addEventListener('click', copyCode);
 
+const btnExportColab = document.getElementById('btnExportColab');
+if (btnExportColab) {
+  btnExportColab.addEventListener('click', async () => {
+    if (fileMenu) fileMenu.open = false;
+    if (!(await confirmExportIfErrors('Export Colab'))) return;
+    const fname = downloadColabNotebook(store.getState());
+    showToast(`Downloaded ${fname}`);
+  });
+}
+
 async function downloadCode() {
   if (!(await confirmExportIfErrors('Download'))) return;
   const blob = new Blob([latestPythonCode], { type: 'text/x-python' });
@@ -570,7 +585,19 @@ document.getElementById('btnTheme').addEventListener('click', () => {
 
 window.addEventListener('resize', () => viewer2d.render(store.getState()));
 
+runner.subscribe(() => {
+  if (runRailDot) {
+    runRailDot.className = `run-rail-dot ${runner.connected && runner.paired ? 'is-ok' : runner.connected ? 'is-warn' : ''}`;
+    runRailDot.title = runner.connected && runner.paired
+      ? `Local Runner Connected (${runner.env?.cpu_count || 1} threads)`
+      : runner.connected ? 'Local Runner Reachable (Token needed)' : 'Local Runner Disconnected';
+  }
+  if (store.getState().ui?.activeTab === 'run') {
+    patchRunTab(sidebarContent, runner);
+  }
+});
+
 // Boot!
-renderSidebar(sidebarContent, store, { viewer2d, viewer3d, showToast });
+renderSidebar(sidebarContent, store, { viewer2d, viewer3d, showToast, runner });
 runAutorunPipeline(store.getState(), { reason: 'init' });
 viewer3d.init();

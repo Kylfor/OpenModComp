@@ -11,6 +11,8 @@ import {
 } from './openmcCatalog.js';
 import { computeShapeVolume } from './csgEngine.js';
 import { uid, clone, hexToRgbTuple } from './state.js';
+import { generateOpenMCScript } from './codeGenerator.js';
+import { downloadColabNotebook } from './colabExporter.js';
 
 function escHtml(s) {
   return String(s ?? '')
@@ -71,7 +73,7 @@ export function patchLiveCardReadouts(container, state) {
   }
 }
 
-export function renderSidebar(container, store, { viewer2d, viewer3d, showToast }) {
+export function renderSidebar(container, store, { viewer2d, viewer3d, showToast, runner }) {
   const state = store.getState();
   const tab = state.ui?.activeTab || 'geometry';
 
@@ -80,6 +82,7 @@ export function renderSidebar(container, store, { viewer2d, viewer3d, showToast 
   else if (tab === 'lattices') renderLatticesTab(container, state, store, showToast);
   else if (tab === 'settings') renderSettingsTab(container, state, store);
   else if (tab === 'tallies') renderTalliesTab(container, state, store, showToast);
+  else if (tab === 'run') renderRunTab(container, state, store, { showToast, runner });
   else if (tab === 'reference') renderReferenceTab(container);
 }
 
@@ -1264,5 +1267,240 @@ function renderReferenceTab(container) {
     container.querySelectorAll('#refCardsList .ref-card').forEach(card => {
       card.style.display = card.textContent.toLowerCase().includes(q) ? 'flex' : 'none';
     });
+  });
+}
+
+function buildKeffSvg(batches) {
+  if (!batches || batches.length < 2) return '';
+  const w = 280, h = 92, padL = 36, padR = 8, padT = 10, padB = 18;
+  const vals = batches.flatMap(b => [b.k_batch, b.k_comb].filter(v => Number.isFinite(v)));
+  const minK = Math.min(...vals);
+  const maxK = Math.max(...vals);
+  const spanK = Math.max(0.002, maxK - minK);
+  const xMin = batches[0].batch;
+  const xMax = Math.max(xMin + 1, batches[batches.length - 1].batch);
+
+  const mapX = b => padL + ((b - xMin) / (xMax - xMin)) * (w - padL - padR);
+  const mapY = k => padT + (1 - (k - minK) / spanK) * (h - padT - padB);
+
+  const batchPts = batches.map(b => `${mapX(b.batch).toFixed(1)},${mapY(b.k_batch).toFixed(1)}`).join(' ');
+  const combPts = batches
+    .filter(b => Number.isFinite(b.k_comb))
+    .map(b => `${mapX(b.batch).toFixed(1)},${mapY(b.k_comb).toFixed(1)}`)
+    .join(' ');
+
+  return `
+    <svg class="keff-svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="k-effective convergence chart">
+      <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${h - padB}" stroke="var(--border-ink)" stroke-width="1"/>
+      <line x1="${padL}" y1="${h - padB}" x2="${w - padR}" y2="${h - padB}" stroke="var(--border-ink)" stroke-width="1"/>
+      <text x="${padL - 4}" y="${padT + 4}" text-anchor="end" font-size="9" fill="var(--text-muted)">${maxK.toFixed(3)}</text>
+      <text x="${padL - 4}" y="${h - padB}" text-anchor="end" font-size="9" fill="var(--text-muted)">${minK.toFixed(3)}</text>
+      <text x="${w - padR}" y="${h - 4}" text-anchor="end" font-size="9" fill="var(--text-muted)">Batch ${xMax}</text>
+      <polyline fill="none" stroke="var(--text-muted)" stroke-width="1" opacity="0.65" points="${batchPts}"/>
+      ${combPts ? `<polyline fill="none" stroke="var(--accent)" stroke-width="2" points="${combPts}"/>` : ''}
+    </svg>
+  `;
+}
+
+function renderRunResultsHtml(runner) {
+  const res = runner?.lastResult;
+  if (!res) return '';
+  const sum = res.summary;
+  const keffHtml = sum?.keff
+    ? `<div class="run-metric"><span>Combined k_eff</span><strong>${sum.keff.nominal.toFixed(5)} ± ${sum.keff.std_dev.toFixed(5)}</strong></div>`
+    : '';
+  const talliesHtml = sum?.tallies?.length
+    ? `<div class="run-tallies">${sum.tallies.map(t =>
+        `<div class="run-tally-row"><span>${escHtml(t.name)} (${escHtml(t.scores.join(', '))})</span><code>sum ${t.mean_sum.toExponential(3)}</code></div>`
+      ).join('')}</div>`
+    : '';
+  return `
+    <div class="run-result-box">
+      <div class="run-result-hdr">
+        <strong>Completed (${escHtml(res.mode)})</strong>
+        <span>${res.elapsed_sec}s</span>
+      </div>
+      ${keffHtml}
+      ${talliesHtml}
+      <div class="run-workdir">Workdir: <code>${escHtml(res.workdir)}</code></div>
+    </div>
+  `;
+}
+
+export function patchRunTab(container, runner) {
+  if (!runner) return;
+  const statusEl = container.querySelector('#runStatusPill');
+  if (statusEl) {
+    if (runner.connected && runner.paired) {
+      const ver = runner.env?.openmc_version ? `OpenMC ${runner.env.openmc_version}` : 'OpenMC not in PATH';
+      const cpus = runner.env?.cpu_count || 1;
+      statusEl.className = 'run-status-pill is-ok';
+      statusEl.textContent = `Connected · ${ver} · ${cpus} threads`;
+    } else if (runner.connected) {
+      statusEl.className = 'run-status-pill is-warn';
+      statusEl.textContent = 'Reachable · Enter pairing token';
+    } else {
+      statusEl.className = 'run-status-pill is-off';
+      statusEl.textContent = 'Disconnected';
+    }
+  }
+
+  const errEl = container.querySelector('#runErrorBanner');
+  if (errEl) {
+    errEl.hidden = !runner.lastError;
+    errEl.textContent = runner.lastError || '';
+  }
+
+  const canExec = runner.connected && runner.paired && !runner.running;
+  for (const id of ['btnRunOpenMC', 'btnRunDebug', 'btnRunPlot']) {
+    const b = container.querySelector(`#${id}`);
+    if (b) b.disabled = !canExec;
+  }
+  const btnCancel = container.querySelector('#btnRunCancel');
+  if (btnCancel) btnCancel.disabled = !runner.running;
+
+  const chartWrap = container.querySelector('#runKeffWrap');
+  if (chartWrap) {
+    const svg = buildKeffSvg(runner.batches);
+    chartWrap.hidden = !svg;
+    chartWrap.innerHTML = svg;
+  }
+
+  const resWrap = container.querySelector('#runResultsWrap');
+  if (resWrap) {
+    resWrap.innerHTML = renderRunResultsHtml(runner);
+  }
+
+  const term = container.querySelector('#runTerminal');
+  if (term) {
+    term.textContent = runner.logs.length > 0
+      ? runner.logs.map(l => l.text).join('\n')
+      : 'Connect your Local Runner and click "Run OpenMC" to stream live simulation output here.';
+    term.scrollTop = term.scrollHeight;
+  }
+}
+
+function renderRunTab(container, state, store, { showToast, runner }) {
+  const xsOk = runner?.env?.cross_sections_exists;
+  const xsText = runner?.env?.cross_sections_env
+    ? `${xsOk ? 'Found' : 'Missing'}: ${runner.env.cross_sections_env}`
+    : 'Not checked yet';
+
+  container.innerHTML = `
+    <div class="section-hdr">
+      <div>
+        <h2>Run OpenMC</h2>
+        <p class="section-desc">Execute on your local CPU cores via the Local Runner Bridge, or export a self-contained Google Colab notebook.</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <strong>Option A · Local Runner Bridge</strong>
+        <a class="btn btn-mini" href="runner/openmodcomp_runner.py" download="openmodcomp_runner.py" title="Download zero-dependency Python Local Runner">Download Runner .py</a>
+      </div>
+
+      <div id="runStatusPill" class="run-status-pill is-off">Disconnected</div>
+      <div id="runErrorBanner" class="run-err-banner" hidden></div>
+
+      <div class="form-grid" style="margin-top:6px;">
+        <div class="field full">
+          <label for="inpRunnerUrl">Local Runner URL (127.0.0.1 only)</label>
+          <input type="text" id="inpRunnerUrl" value="${escHtml(runner?.url || 'http://127.0.0.1:8765')}" placeholder="http://127.0.0.1:8765" />
+        </div>
+        <div class="field">
+          <label for="inpRunnerToken">Pairing Token</label>
+          <input type="password" id="inpRunnerToken" value="${escHtml(runner?.token || '')}" placeholder="omc_..." autocomplete="off" />
+        </div>
+        <div class="field">
+          <label for="inpRunnerThreads">OpenMP Threads (0=auto)</label>
+          <input type="number" id="inpRunnerThreads" min="0" max="256" step="1" value="${runner?.threads ?? 0}" />
+        </div>
+      </div>
+
+      <div class="run-btn-row">
+        <button type="button" class="btn btn-secondary" id="btnRunnerConnect">Connect / Test</button>
+        <button type="button" class="btn btn-primary" id="btnRunOpenMC" disabled>Run OpenMC</button>
+        <button type="button" class="btn" id="btnRunDebug" disabled title="Run openmc --geometry-debug">Geo Debug</button>
+        <button type="button" class="btn" id="btnRunPlot" disabled title="Run openmc --plot">Plots</button>
+        <button type="button" class="btn btn-danger" id="btnRunCancel" disabled>Cancel</button>
+      </div>
+
+      <div class="run-setup-note">
+        <div><strong>Quick Start (Linux / macOS / WSL2):</strong></div>
+        <code>python openmodcomp_runner.py</code>
+        <div style="margin-top:4px;color:var(--text-muted);font-size:10.5px;">XS Library: ${escHtml(xsText)}</div>
+      </div>
+
+      <div id="runKeffWrap" class="run-keff-wrap" hidden></div>
+      <div id="runResultsWrap"></div>
+
+      <div class="run-term-hdr">
+        <span>Live OpenMC Console</span>
+        <button type="button" class="btn btn-mini" id="btnRunClearLog">Clear</button>
+      </div>
+      <pre id="runTerminal" class="run-terminal"></pre>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <strong>Option B · Google Colab Notebook</strong>
+        <a class="doc-link" href="https://colab.research.google.com/" target="_blank" rel="noopener">Open Colab${SVG.ext}</a>
+      </div>
+      <p class="section-desc" style="margin:0;">
+        No local OpenMC install? Download a ready-to-run <code>.ipynb</code> notebook that installs OpenMC + ENDF/B-VII.1 HDF5 cross sections in Colab, runs <code>--geometry-debug</code>, plots slices, and executes your model.
+      </p>
+      <div class="run-btn-row" style="margin-top:6px;">
+        <button type="button" class="btn btn-primary" id="btnExportColabTab">Download Colab Notebook (.ipynb)</button>
+      </div>
+    </div>
+  `;
+
+  patchRunTab(container, runner);
+
+  const urlIn = container.querySelector('#inpRunnerUrl');
+  const tokIn = container.querySelector('#inpRunnerToken');
+  const thrIn = container.querySelector('#inpRunnerThreads');
+
+  const syncCfg = () => runner?.setConfig({
+    url: urlIn.value,
+    token: tokIn.value,
+    threads: thrIn.value
+  });
+
+  urlIn.addEventListener('change', syncCfg);
+  tokIn.addEventListener('change', syncCfg);
+  thrIn.addEventListener('change', syncCfg);
+
+  container.querySelector('#btnRunnerConnect').addEventListener('click', async () => {
+    syncCfg();
+    const res = await runner.checkHealth();
+    if (res && runner.paired) {
+      showToast(`Connected to Local Runner (${res.cpu_count} CPU threads)`);
+    } else if (res) {
+      showToast('Runner reachable — paste the pairing token from your terminal');
+    } else {
+      showToast('Local Runner not reachable at ' + runner.url);
+    }
+  });
+
+  const triggerRun = async (mode) => {
+    syncCfg();
+    const { code } = generateOpenMCScript(store.getState());
+    await runner.run(code, mode);
+  };
+
+  container.querySelector('#btnRunOpenMC').addEventListener('click', () => triggerRun('run'));
+  container.querySelector('#btnRunDebug').addEventListener('click', () => triggerRun('geometry-debug'));
+  container.querySelector('#btnRunPlot').addEventListener('click', () => triggerRun('plot'));
+  container.querySelector('#btnRunCancel').addEventListener('click', () => {
+    runner.cancel();
+    showToast('Sent cancel signal to OpenMC');
+  });
+  container.querySelector('#btnRunClearLog').addEventListener('click', () => runner.clearLogs());
+
+  container.querySelector('#btnExportColabTab').addEventListener('click', () => {
+    const fname = downloadColabNotebook(store.getState());
+    showToast(`Downloaded ${fname} — upload to colab.research.google.com`);
   });
 }
