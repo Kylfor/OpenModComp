@@ -259,9 +259,10 @@ function resolveUniverseHits(shapesInUniverse, x, y, z, allShapes) {
   return activeHits;
 }
 
-export function evaluateSceneAtPoint(state, x, y, z) {
+export function evaluateSceneAtPoint(state, x, y, z, options = null) {
   const shapes = state.shapes || [];
   const lat = state.lattice;
+  const hiddenIds = options?.hiddenIds && options.hiddenIds.size > 0 ? options.hiddenIds : null;
 
   // Check lattice footprint first if enabled
   if (lat?.enabled) {
@@ -287,7 +288,7 @@ export function evaluateSceneAtPoint(state, x, y, z) {
       const ly = y - cy;
 
       if (uDef?.universeId) {
-        const uShapes = shapes.filter(s => s.universe === uDef.universeId);
+        const uShapes = shapes.filter(s => s.universe === uDef.universeId && (!hiddenIds || !hiddenIds.has(s.id)));
         const uHits = resolveUniverseHits(uShapes, lx, ly, z, shapes);
         if (uHits.length > 0) {
           return {
@@ -310,7 +311,7 @@ export function evaluateSceneAtPoint(state, x, y, z) {
     }
   }
 
-  const rootShapes = shapes.filter(s => !s.universe || s.universe === 'root');
+  const rootShapes = shapes.filter(s => (!s.universe || s.universe === 'root') && (!hiddenIds || !hiddenIds.has(s.id)));
   const hits = resolveUniverseHits(rootShapes, x, y, z, shapes);
 
   return {

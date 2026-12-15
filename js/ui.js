@@ -27,7 +27,10 @@ const SVG = {
   down: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></svg>',
   dup: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
   close: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>',
-  ext: '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>'
+  ext: '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>',
+  eye: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>',
+  eyeOff: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>',
+  target: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/></svg>'
 };
 
 function contrastTextColor(hex) {
@@ -133,6 +136,9 @@ function renderGeometryTab(container, state, store, { showToast }) {
 
   const selectedShape = shapes.find(s => s.id === state.ui?.selectedShapeId);
   const activePrim = selectedShape?.type || 'cylinder';
+  const hiddenIds = new Set(state.view?.hiddenShapeIds || []);
+  const highlightIds = new Set(state.view?.highlightedShapeIds || []);
+  const visibleCount = shapes.filter(s => !hiddenIds.has(s.id)).length;
 
   const csgRowsHtml = orderedShapes.map(m => `
     <button class="csg-row ${m.id === activePrim ? 'active-prim' : ''}" data-add-shape="${m.id}" data-search="${escHtml((m.name + ' ' + m.openmcClass + ' ' + m.description).toLowerCase())}" title="${escHtml(m.description)}">
@@ -200,8 +206,8 @@ function renderGeometryTab(container, state, store, { showToast }) {
         const surfBcHtml = surfSpecs.length > 0 ? `
           <details class="surface-bc-details field full" ${hasCustomSurfBC ? 'open' : ''}>
             <summary class="surface-bc-summary">
-              <span>Per-Surface Boundaries (${surfSpecs.length})</span>
-              ${hasCustomSurfBC ? '<span class="surface-bc-badge">Custom</span>' : '<span class="surface-bc-hint">Override individual planes / walls</span>'}
+              <span class="surface-bc-title"><span class="surface-bc-caret" aria-hidden="true">▸</span> Per-Surface Boundaries (${surfSpecs.length})</span>
+              ${hasCustomSurfBC ? '<span class="surface-bc-badge">Custom</span>' : '<span class="surface-bc-hint">Planes / walls</span>'}
             </summary>
             <div class="surface-bc-grid">
               ${surfSpecs.map(sp => {
@@ -218,15 +224,22 @@ function renderGeometryTab(container, state, store, { showToast }) {
           </details>
         ` : '';
 
+        const isHiddenVis = hiddenIds.has(sh.id);
+        const isHighlighted = highlightIds.has(sh.id);
+        const isSolo = !isHiddenVis && shapes.length > 1 && visibleCount === 1;
+
         return `
-          <div class="card ${isExpanded ? 'selected' : ''}" data-shape-card="${sh.id}">
+          <div class="card ${isExpanded ? 'selected' : ''} ${isHiddenVis ? 'is-hidden-vis' : ''} ${isHighlighted ? 'is-highlighted' : ''}" data-shape-card="${sh.id}">
             <div class="card-head">
               <div class="card-title-row">
                 <button class="collapse-btn" data-toggle-shp="${sh.id}" aria-expanded="${isExpanded}" aria-label="${isExpanded ? 'Collapse' : 'Expand'} ${escHtml(sh.name)}">${isExpanded ? SVG.chevDown : SVG.chevRight}</button>
+                <button class="vis-btn ${isHiddenVis ? 'is-off' : ''}" data-vis-shp="${sh.id}" aria-pressed="${!isHiddenVis}" aria-label="${isHiddenVis ? 'Show' : 'Hide'} ${escHtml(sh.name)} in visualization" title="${isHiddenVis ? 'Show in 2D & 3D' : 'Hide in 2D & 3D (model.py unchanged)'}">${isHiddenVis ? SVG.eyeOff : SVG.eye}</button>
+                <button class="hl-btn ${isHighlighted ? 'is-on' : ''}" data-hl-shp="${sh.id}" aria-pressed="${isHighlighted}" aria-label="${isHighlighted ? 'Clear highlight on' : 'Highlight'} ${escHtml(sh.name)}" title="${isHighlighted ? 'Remove highlight' : 'Highlight in 2D & 3D to locate cell'}">${SVG.target}</button>
                 <span class="swatch" style="background:${mat?.hex || '#64748b'}"></span>
                 <input type="text" class="card-name-input" value="${escHtml(sh.name)}" aria-label="Shape name" data-shp-prop="name" data-shp="${sh.id}" />
               </div>
               <div class="card-actions">
+                <button class="btn btn-mini ${isSolo ? 'btn-solo-on' : ''}" data-solo-shp="${sh.id}" aria-pressed="${isSolo}" aria-label="${isSolo ? 'Show all cells' : 'Solo ' + escHtml(sh.name)}" title="${isSolo ? 'Show all cells' : 'Solo: show only this cell'}">S</button>
                 <a class="btn btn-mini" href="${mod.docUrl}" target="_blank" rel="noopener" title="OpenMC docs: ${escHtml(mod.name)}" aria-label="OpenMC documentation for ${escHtml(mod.name)}">${SVG.ext}</a>
                 <button class="btn btn-mini" data-move-shp="${sh.id}" data-dir="-1" ${idx === 0 ? 'disabled' : ''} aria-label="Move ${escHtml(sh.name)} up" title="Move inner / up">${SVG.up}</button>
                 <button class="btn btn-mini" data-move-shp="${sh.id}" data-dir="1" ${idx === shapes.length - 1 ? 'disabled' : ''} aria-label="Move ${escHtml(sh.name)} down" title="Move outer / down">${SVG.down}</button>
@@ -302,6 +315,16 @@ function renderGeometryTab(container, state, store, { showToast }) {
       <h2>Active Cells (${shapes.length})</h2>
       ${mats.length === 0 ? `<button class="btn btn-mini btn-secondary" id="btnQuickAddWater">+ Water Mat</button>` : ''}
     </div>
+    ${shapes.length > 0 ? `
+      <div class="vis-toolbar" role="group" aria-label="Cell visibility and highlight controls">
+        <span class="vis-count">${visibleCount}/${shapes.length} visible</span>
+        <div class="vis-toolbar-btns">
+          <button type="button" class="btn btn-mini" id="btnVisShowAll" ${visibleCount === shapes.length ? 'disabled' : ''} title="Show all cells in 2D & 3D">Show All</button>
+          <button type="button" class="btn btn-mini" id="btnVisHideAll" ${visibleCount === 0 ? 'disabled' : ''} title="Hide all cells in 2D & 3D">Hide All</button>
+          ${highlightIds.size > 0 ? `<button type="button" class="btn btn-mini btn-hl-clear" id="btnClearHL" title="Clear all cell highlights">Clear HL (${highlightIds.size})</button>` : ''}
+        </div>
+      </div>
+    ` : ''}
     ${cardsHtml}
   `;
 
@@ -344,6 +367,25 @@ function renderGeometryTab(container, state, store, { showToast }) {
       store.updateUI({ selectedShapeId: cur === btn.dataset.toggleShp ? null : btn.dataset.toggleShp });
     });
   });
+
+  container.querySelectorAll('[data-vis-shp]').forEach(btn => {
+    btn.addEventListener('click', () => store.toggleShapeVisibility(btn.dataset.visShp));
+  });
+
+  container.querySelectorAll('[data-hl-shp]').forEach(btn => {
+    btn.addEventListener('click', () => store.toggleShapeHighlight(btn.dataset.hlShp));
+  });
+
+  container.querySelectorAll('[data-solo-shp]').forEach(btn => {
+    btn.addEventListener('click', () => store.soloShape(btn.dataset.soloShp));
+  });
+
+  const btnShowAll = container.querySelector('#btnVisShowAll');
+  if (btnShowAll) btnShowAll.addEventListener('click', () => store.showAllShapes());
+  const btnHideAll = container.querySelector('#btnVisHideAll');
+  if (btnHideAll) btnHideAll.addEventListener('click', () => store.hideAllShapes());
+  const btnClearHL = container.querySelector('#btnClearHL');
+  if (btnClearHL) btnClearHL.addEventListener('click', () => store.clearHighlights());
 
   container.querySelectorAll('[data-help-toggle]').forEach(btn => {
     btn.addEventListener('click', () => {

@@ -393,19 +393,23 @@ export class Viewer3D {
     else if (axis === 'x') geo.rotateZ(-Math.PI / 2);
   }
 
-  #buildMaterial(matObj, mode3d, clippingPlanes) {
+  #buildMaterial(matObj, mode3d, clippingPlanes, { isHighlighted = false, isDimmed = false } = {}) {
     const THREE = this.THREE;
     const color = matObj?.hex || '#94a3b8';
     const baseOp = matObj?.opacity != null ? Number(matObj.opacity) : 0.6;
-    const opacity = mode3d === 'xray' ? Math.min(0.32, baseOp) : baseOp;
-    const transparent = opacity < 0.99 || mode3d === 'xray';
+    let opacity = mode3d === 'xray' ? Math.min(0.32, baseOp) : baseOp;
+    if (isHighlighted) opacity = 1.0;
+    else if (isDimmed) opacity = Math.min(opacity, 0.12);
+    const transparent = opacity < 0.99 || mode3d === 'xray' || isDimmed;
 
     return new THREE.MeshStandardMaterial({
       color,
+      emissive: isHighlighted ? new THREE.Color('#facc15') : new THREE.Color(0x000000),
+      emissiveIntensity: isHighlighted ? 0.42 : 0.0,
       opacity,
       transparent,
       wireframe: mode3d === 'wire',
-      roughness: 0.45,
+      roughness: isHighlighted ? 0.3 : 0.45,
       metalness: 0.15,
       side: THREE.DoubleSide,
       depthWrite: !transparent,
@@ -439,21 +443,37 @@ export class Viewer3D {
     const mode3d = state.view?.mode3d || 'solid';
     const matMap = new Map((state.materials || []).map(m => [m.id, m]));
     const shapes = state.shapes || [];
+    const hiddenIds = new Set(state.view?.hiddenShapeIds || []);
+    const highlightIds = new Set(state.view?.highlightedShapeIds || []);
+    const hasHighlight = highlightIds.size > 0;
 
     const addShapeMesh = (sh, offsetX = 0, offsetY = 0, offsetZ = 0) => {
+      if (hiddenIds.has(sh.id)) return;
       const geo = this.#createGeometryForShape(sh);
       if (!geo) return;
       const matObj = matMap.get(sh.materialId);
-      const threeMat = this.#buildMaterial(matObj, mode3d, clippingPlanes);
+      const isHighlighted = highlightIds.has(sh.id);
+      const isDimmed = hasHighlight && !isHighlighted;
+      const threeMat = this.#buildMaterial(matObj, mode3d, clippingPlanes, { isHighlighted, isDimmed });
       const mesh = new THREE.Mesh(geo, threeMat);
       const p = sh.params || {};
-      mesh.position.set(
-        (Number(p.x0) || 0) + offsetX,
-        (Number(p.y0) || 0) + offsetY,
-        (Number(p.z0) || 0) + offsetZ
-      );
+      const px = (Number(p.x0) || 0) + offsetX;
+      const py = (Number(p.y0) || 0) + offsetY;
+      const pz = (Number(p.z0) || 0) + offsetZ;
+      mesh.position.set(px, py, pz);
+      mesh.renderOrder = isHighlighted ? 2 : 0;
       mesh.userData = { shapeId: sh.id, label: sh.name, matName: matObj?.name || 'Void' };
       this.modelGroup.add(mesh);
+
+      if (isHighlighted) {
+        const edgeWire = new THREE.LineSegments(
+          new THREE.EdgesGeometry(geo),
+          new THREE.LineBasicMaterial({ color: 0xfacc15, clippingPlanes })
+        );
+        edgeWire.position.set(px, py, pz);
+        edgeWire.renderOrder = 3;
+        this.modelGroup.add(edgeWire);
+      }
     };
 
     // 1. Render root shapes

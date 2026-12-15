@@ -76,7 +76,8 @@ export class Viewer2D {
       const rect = this.canvas.getBoundingClientRect();
       const [u, v] = this.screenToWorld(e.clientX - rect.left, e.clientY - rect.top);
       const [x, y, z] = this.#sliceTo3D(u, v);
-      const res = evaluateSceneAtPoint(this.state, x, y, z);
+      const hiddenIds = new Set(this.state.view?.hiddenShapeIds || []);
+      const res = evaluateSceneAtPoint(this.state, x, y, z, { hiddenIds });
       const hitId = res.primary?.id || res.hits?.[0]?.id;
       if (hitId) this.onSelectShape(hitId);
     });
@@ -100,7 +101,8 @@ export class Viewer2D {
       const sy = e.clientY - rect.top;
       const [u, v] = this.screenToWorld(sx, sy);
       const [x, y, z] = this.#sliceTo3D(u, v);
-      const res = evaluateSceneAtPoint(this.state, x, y, z);
+      const hiddenIds = new Set(this.state.view?.hiddenShapeIds || []);
+      const res = evaluateSceneAtPoint(this.state, x, y, z, { hiddenIds });
       const mat = (this.state.materials || []).find(m => m.id === res.materialId);
       const cellStr = res.overlap
         ? `OVERLAP (${res.hits.map(h => h.name).join(' ∩ ')})`
@@ -190,16 +192,23 @@ export class Viewer2D {
     ctx.fillRect(0, 0, cw, ch);
 
     const hasContent = (state.shapes?.length > 0) || state.lattice?.enabled;
+    const hiddenIds = new Set(state.view?.hiddenShapeIds || []);
+    const highlightIds = new Set(state.view?.highlightedShapeIds || []);
+    const hasHighlight = highlightIds.size > 0;
+    const hlBounds = new Map(); // shapeId -> { minPx, maxPx, minPy, maxPy, count, name }
     let overlapCount = 0;
     let firstOverlapPair = null;
+    let sampleScaleUsed = 1;
 
     if (hasContent) {
       // Sample CSG on an adaptive offscreen pixel buffer (up to 340px wide for instant 60fps autorun)
       const scaleSample = Math.max(1, Math.ceil(Math.max(cw, ch) / 340));
+      sampleScaleUsed = scaleSample;
       const sw = Math.max(1, Math.floor(cw / scaleSample));
       const sh = Math.max(1, Math.floor(ch / scaleSample));
       const img = ctx.createImageData(sw, sh);
       const data = img.data;
+      const hlMask = hasHighlight ? new Uint8Array(sw * sh) : null;
 
       const matMap = new Map();
       for (const m of state.materials || []) {
@@ -213,7 +222,7 @@ export class Viewer2D {
           const sx = (px + 0.5) * scaleSample;
           const u = this.centerU + (sx - cw / 2) / this.pxPerCm;
           const [x, y, z] = this.#sliceTo3D(u, v);
-          const res = evaluateSceneAtPoint(state, x, y, z);
+          const res = evaluateSceneAtPoint(state, x, y, z, { hiddenIds });
           const idx = (py * sw + px) * 4;
 
           if (res.overlap) {
@@ -227,15 +236,49 @@ export class Viewer2D {
             data[idx + 2] = stripe ? 153 : 90;
             data[idx + 3] = 240;
           } else if (res.primary) {
+            const isHL = hasHighlight && highlightIds.has(res.primary.id);
             const rgba = res.materialId && matMap.has(res.materialId)
               ? matMap.get(res.materialId)
               : [148, 163, 184, 150]; // void cell tint
             data[idx] = rgba[0];
             data[idx + 1] = rgba[1];
             data[idx + 2] = rgba[2];
-            data[idx + 3] = 235;
+            data[idx + 3] = isHL ? 255 : (hasHighlight ? 82 : 235);
+            if (isHL) {
+              hlMask[py * sw + px] = 1;
+              let b = hlBounds.get(res.primary.id);
+              if (!b) {
+                b = { minPx: px, maxPx: px, minPy: py, maxPy: py, count: 0, name: res.primary.name };
+                hlBounds.set(res.primary.id, b);
+              }
+              if (px < b.minPx) b.minPx = px;
+              if (px > b.maxPx) b.maxPx = px;
+              if (py < b.minPy) b.minPy = py;
+              if (py > b.maxPy) b.maxPy = py;
+              b.count++;
+            }
           } else {
             data[idx + 3] = 0;
+          }
+        }
+      }
+
+      // Crisp high-contrast outline around highlighted cell pixels
+      if (hlMask) {
+        for (let py = 0; py < sh; py++) {
+          for (let px = 0; px < sw; px++) {
+            if (!hlMask[py * sw + px]) continue;
+            const edge =
+              px === 0 || px === sw - 1 || py === 0 || py === sh - 1 ||
+              !hlMask[py * sw + (px - 1)] || !hlMask[py * sw + (px + 1)] ||
+              !hlMask[(py - 1) * sw + px] || !hlMask[(py + 1) * sw + px];
+            if (edge) {
+              const idx = (py * sw + px) * 4;
+              data[idx] = 250;     // #FACC15 vivid amber-gold border
+              data[idx + 1] = 204;
+              data[idx + 2] = 21;
+              data[idx + 3] = 255;
+            }
           }
         }
       }
@@ -255,6 +298,11 @@ export class Viewer2D {
     // Optional IndependentSource spatial overlay
     if (hasContent && state.view?.showSource2d && state.source?.enabled) {
       this.#drawSourceOverlay(ctx, state);
+    }
+
+    // Highlight callout labels & off-slice indicator
+    if (hasHighlight) {
+      this.#drawHighlightCallouts(ctx, cw, ch, state, highlightIds, hlBounds, sampleScaleUsed);
     }
 
     this.lastOverlapCount = overlapCount;
@@ -347,6 +395,66 @@ export class Viewer2D {
         const [x2, y2] = this.worldToScreen(u0 + hu, v0 - hv);
         ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
       }
+    }
+    ctx.restore();
+  }
+
+  #drawHighlightCallouts(ctx, cw, ch, state, highlightIds, hlBounds, scaleSample) {
+    ctx.save();
+    ctx.font = '700 11px "IBM Plex Sans", sans-serif';
+    const offSlice = [];
+    const plane = state.view?.plane2d || 'xy';
+    const perpAxis = plane === 'xy' ? 'z' : plane === 'xz' ? 'y' : 'x';
+
+    for (const id of highlightIds) {
+      const sh = (state.shapes || []).find(s => s.id === id);
+      if (!sh) continue;
+      const b = hlBounds.get(id);
+      if (b && b.count > 0) {
+        const cx = ((b.minPx + b.maxPx) / 2 + 0.5) * scaleSample;
+        const cy = ((b.minPy + b.maxPy) / 2 + 0.5) * scaleSample;
+        const rx = Math.max(8, ((b.maxPx - b.minPx + 1) * scaleSample) / 2);
+        const ry = Math.max(8, ((b.maxPy - b.minPy + 1) * scaleSample) / 2);
+
+        // Dashed target box around highlighted footprint
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 1.75;
+        ctx.setLineDash([4, 3]);
+        ctx.strokeRect(cx - rx - 3, cy - ry - 3, (rx + 3) * 2, (ry + 3) * 2);
+        ctx.setLineDash([]);
+
+        // Crisp pill badge above box
+        const label = sh.name;
+        const tw = ctx.measureText(label).width;
+        const bx = Math.min(Math.max(6, cx - tw / 2 - 6), cw - tw - 18);
+        const by = Math.max(20, cy - ry - 24);
+        ctx.fillStyle = '#0f1422';
+        ctx.fillRect(bx, by, tw + 12, 18);
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 1.25;
+        ctx.strokeRect(bx, by, tw + 12, 18);
+        ctx.fillStyle = '#facc15';
+        ctx.fillText(label, bx + 6, by + 13);
+      } else {
+        const coord = Number(sh.params?.[`${perpAxis}0`]);
+        const hint = Number.isFinite(coord) ? `${sh.name} (${perpAxis}₀=${coord})` : sh.name;
+        offSlice.push(hint);
+      }
+    }
+
+    if (offSlice.length > 0) {
+      const msg = `Not in this slice: ${offSlice.join(', ')}`;
+      ctx.font = '600 11px "IBM Plex Sans", sans-serif';
+      const tw = ctx.measureText(msg).width;
+      const bx = Math.max(8, cw - tw - 22);
+      const by = 8;
+      ctx.fillStyle = 'rgba(15, 20, 34, 0.9)';
+      ctx.fillRect(bx, by, tw + 14, 20);
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(bx, by, tw + 14, 20);
+      ctx.fillStyle = '#fde047';
+      ctx.fillText(msg, bx + 7, by + 14);
     }
     ctx.restore();
   }

@@ -190,6 +190,8 @@ class StateStore {
   deleteShape(id) {
     this.setState(s => {
       s.shapes = s.shapes.filter(sh => sh.id !== id);
+      if (s.view?.hiddenShapeIds) s.view.hiddenShapeIds = s.view.hiddenShapeIds.filter(x => x !== id);
+      if (s.view?.highlightedShapeIds) s.view.highlightedShapeIds = s.view.highlightedShapeIds.filter(x => x !== id);
       if (s.ui.selectedShapeId === id) s.ui.selectedShapeId = s.shapes[0]?.id || null;
       return s;
     }, { reason: 'delete_shape' });
@@ -258,6 +260,61 @@ class StateStore {
       s.view = { ...s.view, ...patch };
       return s;
     }, { recordHistory: false, reason: 'update_view' });
+  }
+
+  toggleShapeVisibility(id) {
+    this.setState(s => {
+      const cur = new Set(s.view?.hiddenShapeIds || []);
+      if (cur.has(id)) cur.delete(id);
+      else cur.add(id);
+      s.view = { ...s.view, hiddenShapeIds: [...cur] };
+      return s;
+    }, { recordHistory: false, reason: 'update_visibility' });
+  }
+
+  toggleShapeHighlight(id) {
+    this.setState(s => {
+      const cur = new Set(s.view?.highlightedShapeIds || []);
+      if (cur.has(id)) cur.delete(id);
+      else cur.add(id);
+      // Automatically unhide if highlighting a hidden cell so the user can see it
+      const hidden = new Set(s.view?.hiddenShapeIds || []);
+      if (cur.has(id)) hidden.delete(id);
+      s.view = { ...s.view, highlightedShapeIds: [...cur], hiddenShapeIds: [...hidden] };
+      return s;
+    }, { recordHistory: false, reason: 'update_visibility' });
+  }
+
+  soloShape(id) {
+    this.setState(s => {
+      const allIds = (s.shapes || []).map(sh => sh.id);
+      const others = allIds.filter(x => x !== id);
+      const curHidden = new Set(s.view?.hiddenShapeIds || []);
+      const alreadySolo = !curHidden.has(id) && others.every(x => curHidden.has(x));
+      s.view = { ...s.view, hiddenShapeIds: alreadySolo ? [] : others };
+      return s;
+    }, { recordHistory: false, reason: 'update_visibility' });
+  }
+
+  showAllShapes() {
+    this.setState(s => {
+      s.view = { ...s.view, hiddenShapeIds: [] };
+      return s;
+    }, { recordHistory: false, reason: 'update_visibility' });
+  }
+
+  hideAllShapes() {
+    this.setState(s => {
+      s.view = { ...s.view, hiddenShapeIds: (s.shapes || []).map(sh => sh.id) };
+      return s;
+    }, { recordHistory: false, reason: 'update_visibility' });
+  }
+
+  clearHighlights() {
+    this.setState(s => {
+      s.view = { ...s.view, highlightedShapeIds: [] };
+      return s;
+    }, { recordHistory: false, reason: 'update_visibility' });
   }
 
   updateUI(patch) {

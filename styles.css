@@ -1514,3 +1514,92 @@ html[data-theme="dark"] .empty-overlay {
   font-size: 11.5px;
   font-family: var(--font-mono);
 }
+.surface-bc-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.surface-bc-caret {
+  display: inline-block;
+  transition: transform 0.12s ease;
+}
+.surface-bc-details[open] .surface-bc-caret {
+  transform: rotate(90deg);
+}
+
+/* ---------------- Cell Visibility & Highlight Controls ---------------- */
+.vis-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 8px;
+  margin-bottom: 6px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+}
+.vis-count {
+  font-size: 11px;
+  font-weight: 600;
+  font-family: var(--font-mono);
+  color: var(--text-dim);
+}
+.vis-toolbar-btns {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.vis-btn,
+.hl-btn {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.1s ease, color 0.1s ease, border-color 0.1s ease;
+}
+.vis-btn:hover,
+.hl-btn:hover {
+  background: var(--wash);
+  border-color: var(--border-ink);
+  color: var(--wash-ink);
+}
+.vis-btn.is-off {
+  color: var(--text-muted);
+  opacity: 0.55;
+}
+.hl-btn.is-on {
+  background: #facc15;
+  border-color: #ca8a04;
+  color: #0f1422;
+}
+.btn-hl-clear {
+  background: #fef08a;
+  border-color: #ca8a04;
+  color: #0f1422;
+  font-weight: 700;
+}
+.btn-hl-clear:hover:not(:disabled) {
+  background: #facc15;
+  color: #0f1422;
+}
+.btn-solo-on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 700;
+}
+.card.is-hidden-vis {
+  opacity: 0.58;
+  border-style: dashed;
+}
+.card.is-highlighted {
+  border-color: #ca8a04;
+  box-shadow: inset 3px 0 0 #facc15;
+}
